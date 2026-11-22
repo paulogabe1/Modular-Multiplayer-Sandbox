@@ -1,14 +1,14 @@
-// The pawn's equipped recipe: server-authoritative activation and a cooldown.
+// The pawn's equipped loadout: server-authoritative activation and a per-slot cooldown.
 //
-// This is the seam the loadout migration will eventually replace. Until then it runs beside the token
-// components, driven by its own key, so the token build keeps playing exactly as it did.
+// The recipes live here, rather than on the PlayerController's loadout manager, because this is the
+// component that owns the RPC and the cooldown, and it exists on the machine that casts.
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Abilities/RecipeTypes.h"
 #include "Components/ActorComponent.h"
 #include "RecipeAbilityComponent.generated.h"
 
-class UAbilityRecipeDataAsset;
 class UDeliveryBehavior;
 
 UCLASS(ClassGroup = (Abilities), meta = (BlueprintSpawnableComponent))
@@ -19,34 +19,58 @@ class URecipeAbilityComponent : public UActorComponent
 public:
 	URecipeAbilityComponent();
 
-	/** What this pawn casts. When empty, BeginPlay falls back to URecipeSettings::DefaultRecipe. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recipe")
-	TObjectPtr<UAbilityRecipeDataAsset> EquippedRecipe = nullptr;
+	/**
+	 * This pawn's loadout, published by UAbilityLoadoutManager from the replicated ruleset.
+	 *
+	 * Index is the ability slot: slot 0 is the first ability key, slot 1 the second, and so on. The
+	 * mapping is positional on purpose. A recipe's tags are derived from its effects, so a recipe that
+	 * both damages and slows carries two of them, and no single tag could name its key without a
+	 * tie-break that the player would have to be told.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Recipe")
+	TArray<FAbilityRecipe> Recipes;
 
 	/**
 	 * Called from input on the owning client. Routes to the server, which is the only machine that may
 	 * spawn a projectile or apply damage.
 	 */
-	void RequestActivate();
+	UFUNCTION(BlueprintCallable, Category = "Recipe")
+	void RequestActivateSlot(int32 Slot);
 
-	/** Server only. Returns true when the recipe was actually delivered. */
-	bool ActivateOnServer();
+	/** Server only. Returns true when the recipe in Slot was actually delivered. */
+	bool ActivateSlotOnServer(int32 Slot);
 
-	bool IsCoolingDown() const { return bCoolingDown; }
+	UFUNCTION(BlueprintPure, Category = "Recipe")
+	int32 GetSlotCount() const { return Recipes.Num(); }
 
-	UAbilityRecipeDataAsset* GetEquippedRecipe() const { return EquippedRecipe; }
+	UFUNCTION(BlueprintPure, Category = "Recipe")
+	bool IsSlotCoolingDown(int32 Slot) const { return GetSlotCooldownRemaining(Slot) > 0.f; }
+
+	/** Seconds until Slot is usable again. 0 when it is ready, or when the slot is empty. */
+	UFUNCTION(BlueprintPure, Category = "Recipe")
+	float GetSlotCooldownRemaining(int32 Slot) const;
+
+	/** Replaces the loadout. Server cooldowns are cleared, because the recipes they measured are gone. */
+	void SetRecipes(const TArray<FAbilityRecipe>& InRecipes);
 
 protected:
 	virtual void BeginPlay() override;
 
 	UFUNCTION(Server, Reliable)
-	void ServerActivate();
+	void ServerActivateSlot(int32 Slot);
 
-	void ClearCooldown();
-
+	/** Cached per delivery; rebuilt whenever the delivery being cast changes. */
 	UPROPERTY()
 	TObjectPtr<UDeliveryBehavior> CachedDelivery = nullptr;
 
-	bool bCoolingDown = false;
-	FTimerHandle CooldownTimer;
+	/**
+	 * Server world time at which each slot is usable again, parallel to Recipes.
+	 *
+	 * A plain float rather than a timer per slot: a cooldown is a fact about a moment, not something
+	 * that needs a callback, and nothing has to be cleaned up when the loadout changes.
+	 */
+	TArray<float> SlotReadyServerTime;
+
+	float GetServerTimeSeconds() const;
+	void EnsureSlotStorage();
 };

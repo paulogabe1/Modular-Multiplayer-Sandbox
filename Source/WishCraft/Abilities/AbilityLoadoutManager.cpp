@@ -1,21 +1,20 @@
 #include "Abilities/AbilityLoadoutManager.h"
 
-#include "Abilities/AbilityComponentBase.h"
-#include "Abilities/AbilityTokenTable.h"
-#include "Abilities/LoadoutValidator.h"
+#include "Abilities/RecipeAbilityComponent.h"
+#include "Abilities/RulesetDataAsset.h"
 #include "Engine/World.h"
-#include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
-#include "Net/UnrealNetwork.h"
-#include "TimerManager.h"
-#include "WishCraftCharacter.h"
+#include "RecipeSettings.h"
 #include "WishCraftGameState.h"
-#include "WishCraftPlayerController.h"
 
 UAbilityLoadoutManager::UAbilityLoadoutManager()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+
+	// The component has no replicated properties of its own any more: the ruleset lives on the
+	// GameState and the loadout is a local mirror. It still has to replicate so its server RPC, which
+	// carries a proposed ruleset up from the host's own client, has a channel to arrive on.
 	SetIsReplicatedByDefault(true);
 }
 
@@ -23,37 +22,9 @@ void UAbilityLoadoutManager::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Fall back to the project's token table so the system works without a Blueprint assignment.
-	// The asset path is spelled in exactly one place now (UAbilityTokenTable::GetDefaultTable), because the
-	// character also needs the table on machines that have no loadout manager to ask.
-	if (!TokenTable)
-	{
-		TokenTable = UAbilityTokenTable::GetDefaultTable();
-	}
-
-	// The ruleset lives on the GameState, not here. Pull it before deriving anything, so the
-	// components below always come from the match rules. PullRulesetFromGameState refreshes when it
-	// finds rules; this explicit call covers a ruleset that is still empty.
+	// The ruleset lives on the GameState, not here. Pull it before pushing anything, so the pawn is
+	// never handed an empty loadout in place of the one it seeded for itself.
 	PullRulesetFromGameState();
-	if (Loadout.Num() == 0)
-	{
-		RefreshAbilityComponents();
-	}
-}
-
-void UAbilityLoadoutManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	ClearAbilityComponents();
-	Super::EndPlay(EndPlayReason);
-}
-
-void UAbilityLoadoutManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
-{
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-
-	// Loadout is no longer replicated: it is a local mirror of AWishCraftGameState::Ruleset. Only the
-	// per-player States array (cooldowns, active flags) still belongs to this component.
-	DOREPLIFETIME(UAbilityLoadoutManager, States);
 }
 
 APawn* UAbilityLoadoutManager::GetOwningPawn() const
@@ -65,150 +36,24 @@ APawn* UAbilityLoadoutManager::GetOwningPawn() const
 	return Cast<APawn>(GetOwner());
 }
 
-float UAbilityLoadoutManager::GetServerTimeSeconds() const
+URecipeAbilityComponent* UAbilityLoadoutManager::GetPawnCaster() const
 {
-	if (const UWorld* World = GetWorld())
-	{
-		if (const AGameStateBase* GameState = World->GetGameState())
-		{
-			return GameState->GetServerWorldTimeSeconds();
-		}
-	}
-	return 0.f;
+	const APawn* Pawn = GetOwningPawn();
+	return Pawn ? Pawn->FindComponentByClass<URecipeAbilityComponent>() : nullptr;
 }
 
-TArray<FName> UAbilityLoadoutManager::GetEquippedTokens() const
+FString UAbilityLoadoutManager::GetLoadoutSummary() const
 {
-	TArray<FName> Tokens;
-	for (const FAbilitySpec& Spec : Loadout)
-	{
-		Tokens.Add(Spec.Token);
-	}
-	return Tokens;
-}
+	TArray<FString> Lines;
+	Lines.Reserve(Loadout.Num());
 
-FName UAbilityLoadoutManager::FindTokenByCategory(EAbilityCategory Category) const
-{
-	if (!TokenTable)
+	for (int32 Slot = 0; Slot < Loadout.Num(); ++Slot)
 	{
-		return NAME_None;
+		// 1-based on purpose: the number shown is the number the player presses.
+		Lines.Add(FString::Printf(TEXT("%d. %s"), Slot + 1, *Loadout[Slot].ToString()));
 	}
 
-	for (const FAbilitySpec& Spec : Loadout)
-	{
-		if (const FAbilityTokenDefinition* Definition = TokenTable->FindToken(Spec.Token))
-		{
-			if (Definition->Category == Category)
-			{
-				return Spec.Token;
-			}
-		}
-	}
-	return NAME_None;
-}
-
-float UAbilityLoadoutManager::GetCooldownRemaining(FName Token) const
-{
-	const FAbilitySpec* Spec = Loadout.FindByPredicate([Token](const FAbilitySpec& Candidate) { return Candidate.Token == Token; });
-	if (!Spec)
-	{
-		return 0.f;
-	}
-
-	const float Cooldown = Spec->GetParam(FName(TEXT("Cooldown")), 0.f);
-	if (Cooldown <= 0.f)
-	{
-		return 0.f;
-	}
-
-	const FAbilityState* State = States.FindByPredicate([Token](const FAbilityState& Candidate) { return Candidate.Token == Token; });
-	if (!State)
-	{
-		return 0.f;
-	}
-
-	const float Elapsed = GetServerTimeSeconds() - State->LastActivationServerTime;
-	return FMath::Max(0.f, Cooldown - Elapsed);
-}
-
-bool UAbilityLoadoutManager::IsTokenActive(FName Token) const
-{
-	const FAbilityState* State = States.FindByPredicate([Token](const FAbilityState& Candidate) { return Candidate.Token == Token; });
-	return State ? State->bActive : false;
-}
-
-UAbilityComponentBase* UAbilityLoadoutManager::FindAbilityComponent(FName Token) const
-{
-	const TObjectPtr<UAbilityComponentBase>* Found = AbilityComponents.Find(Token);
-	return Found ? Found->Get() : nullptr;
-}
-
-void UAbilityLoadoutManager::ClearAbilityComponents()
-{
-	for (const TPair<FName, TObjectPtr<UAbilityComponentBase>>& Pair : AbilityComponents)
-	{
-		if (UAbilityComponentBase* Component = Pair.Value.Get())
-		{
-			Component->DestroyComponent();
-		}
-	}
-	AbilityComponents.Reset();
-
-	if (UWorld* World = GetWorld())
-	{
-		for (TPair<FName, FTimerHandle>& Pair : EndTimers)
-		{
-			World->GetTimerManager().ClearTimer(Pair.Value);
-		}
-	}
-	EndTimers.Reset();
-}
-
-void UAbilityLoadoutManager::RefreshAbilityComponents()
-{
-	APawn* Pawn = GetOwningPawn();
-	if (!Pawn)
-	{
-		ClearAbilityComponents();
-		return;
-	}
-
-	ClearAbilityComponents();
-
-	if (!TokenTable)
-	{
-		return;
-	}
-
-	const bool bAuth = Pawn->HasAuthority();
-
-	for (const FAbilitySpec& Spec : Loadout)
-	{
-		const FAbilityTokenDefinition* Definition = TokenTable->FindToken(Spec.Token);
-		if (!Definition || !Definition->ComponentClass)
-		{
-			UE_LOG(LogSandbox, Warning, TEXT("Token %s has no component class in the table"), *Spec.Token.ToString());
-			continue;
-		}
-
-		UAbilityComponentBase* Component = NewObject<UAbilityComponentBase>(Pawn, Definition->ComponentClass, NAME_None, RF_Transient);
-		if (!Component)
-		{
-			continue;
-		}
-
-		Component->RegisterComponent();
-		Component->ConfigureAbility(Spec.Token, *Definition, Spec.ToParamMap(), this, bAuth);
-		AbilityComponents.Add(Spec.Token, Component);
-	}
-
-	UE_LOG(LogSandbox, Log, TEXT("Derived %d ability component(s) on %s (authority: %s)"),
-		AbilityComponents.Num(), *GetNameSafe(Pawn), bAuth ? TEXT("yes") : TEXT("no"));
-}
-
-void UAbilityLoadoutManager::NotifyStateChanged()
-{
-	// Server-side equivalent of OnRep_State; keeps local state in sync without a round trip.
+	return FString::Join(Lines, TEXT("\n"));
 }
 
 void UAbilityLoadoutManager::PullRulesetFromGameState()
@@ -225,7 +70,7 @@ void UAbilityLoadoutManager::PullRulesetFromGameState()
 	const AWishCraftGameState* GameState = Cast<AWishCraftGameState>(World->GetGameState());
 	if (!GameState)
 	{
-		UE_LOG(LogSandbox, Warning, TEXT("Ruleset unavailable: this level's GameState is not AWishCraftGameState"));
+		UE_LOG(LogRecipe, Warning, TEXT("Ruleset unavailable: this level's GameState is not AWishCraftGameState"));
 		return;
 	}
 
@@ -235,77 +80,75 @@ void UAbilityLoadoutManager::PullRulesetFromGameState()
 	}
 }
 
-void UAbilityLoadoutManager::ApplyRuleset(const TArray<FAbilitySpec>& InSpecs)
+void UAbilityLoadoutManager::ApplyRuleset(const TArray<FAbilityRecipe>& InRecipes)
 {
-	Loadout = InSpecs;
+	Loadout = InRecipes;
 
-	// Only the server owns States. On a client they arrive by replication, so rebuilding them here
-	// would be overwritten on the next update and would make the cooldown HUD flicker.
-	const bool bAuthority = GetOwner() && GetOwner()->HasAuthority();
-	if (bAuthority)
+	UE_LOG(LogRecipe, Log, TEXT("Ruleset applied on %s (%d recipe(s))."),
+		*GetNameSafe(GetOwner()), Loadout.Num());
+
+	PushLoadoutToPawn();
+}
+
+void UAbilityLoadoutManager::PushLoadoutToPawn()
+{
+	// Guarded on a non-empty mirror: an empty ruleset means "nothing has been published yet", and
+	// overwriting the pawn's fallback with it would leave the player unable to cast at all.
+	if (Loadout.Num() == 0)
 	{
-		States.Reset();
-		for (const FAbilitySpec& Spec : Loadout)
+		return;
+	}
+
+	if (URecipeAbilityComponent* Caster = GetPawnCaster())
+	{
+		Caster->SetRecipes(Loadout);
+	}
+}
+
+void UAbilityLoadoutManager::RequestActivateSlot(int32 Slot)
+{
+	// Routed through the pawn, which owns the server RPC and the cooldown.
+	if (URecipeAbilityComponent* Caster = GetPawnCaster())
+	{
+		Caster->RequestActivateSlot(Slot);
+	}
+}
+
+bool UAbilityLoadoutManager::ServerSetLoadout(const TArray<FAbilityRecipe>& Recipes, FString& OutError)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		OutError = TEXT("Only the host can change the rules.");
+		return false;
+	}
+
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	if (!Rules)
+	{
+		OutError = TEXT("No ruleset is loaded, so the rules cannot be applied.");
+		LastError = OutError;
+		UE_LOG(LogRecipe, Error, TEXT("%s"), *OutError);
+		OnLoadoutMessage.Broadcast(OutError);
+		return false;
+	}
+
+	// Clamp before validating, so a proposal that only exceeds an authored range is corrected rather
+	// than rejected. Structural problems are still rejected: IsLoadoutValid never clamps.
+	TArray<FAbilityRecipe> Clamped = Recipes;
+	for (FAbilityRecipe& Recipe : Clamped)
+	{
+		for (FEffectSpec& Effect : Recipe.Effects)
 		{
-			FAbilityState State;
-			State.Token = Spec.Token;
-			States.Add(State);
+			Rules->ClampEffectSpec(Effect);
 		}
 	}
 
-	UE_LOG(LogSandbox, Log, TEXT("Ruleset applied on %s (%d token(s), authority: %s)"),
-		*GetNameSafe(GetOwner()), Loadout.Num(), bAuthority ? TEXT("yes") : TEXT("no"));
-
-	RefreshAbilityComponents();
-	NotifyStateChanged();
-}
-
-void UAbilityLoadoutManager::OnRep_State()
-{
-	NotifyStateChanged();
-}
-
-bool UAbilityLoadoutManager::ServerSetLoadout(const TArray<FName>& Tokens, FString& OutError)
-{
-	if (!GetOwner() || !GetOwner()->HasAuthority())
+	TArray<FString> Errors;
+	if (!Rules->IsLoadoutValid(Clamped, Errors))
 	{
-		OutError = TEXT("Only the host can change the rules.");
-		return false;
-	}
-
-	if (!TokenTable)
-	{
-		OutError = TEXT("No ability list is loaded, so the rules cannot be applied.");
+		OutError = FString::Join(Errors, TEXT(" "));
 		LastError = OutError;
-		UE_LOG(LogSandbox, Error, TEXT("%s"), *OutError);
-		return false;
-	}
-
-	const FLoadoutValidationResult Result = ULoadoutValidator::ValidateTokens(TokenTable, Tokens);
-	return CommitValidatedRules(Result, OutError);
-}
-
-bool UAbilityLoadoutManager::ServerSetIntentJson(const FString& IntentJson, FString& OutError)
-{
-	if (!GetOwner() || !GetOwner()->HasAuthority())
-	{
-		OutError = TEXT("Only the host can change the rules.");
-		return false;
-	}
-	const FLoadoutValidationResult Result = ULoadoutValidator::ValidateIntentJson(TokenTable, IntentJson);
-	return CommitValidatedRules(Result, OutError);
-}
-
-bool UAbilityLoadoutManager::CommitValidatedRules(const FLoadoutValidationResult& Result, FString& OutError)
-{
-	// Both entry points check authority and validate before reaching this function.
-	check(GetOwner() && GetOwner()->HasAuthority());
-	OutError.Empty();
-	if (!Result.bValid)
-	{
-		OutError = Result.Error;
-		LastError = OutError;
-		UE_LOG(LogSandbox, Warning, TEXT("Loadout rejected: %s"), *OutError);
+		UE_LOG(LogRecipe, Warning, TEXT("Loadout rejected: %s"), *OutError);
 		OnLoadoutMessage.Broadcast(OutError);
 		return false;
 	}
@@ -317,123 +160,31 @@ bool UAbilityLoadoutManager::CommitValidatedRules(const FLoadoutValidationResult
 	// into ApplyRuleset on every manager, this one included.
 	if (AWishCraftGameState* GameState = GetWorld() ? Cast<AWishCraftGameState>(GetWorld()->GetGameState()) : nullptr)
 	{
-		GameState->ServerSetRuleset(Result.Specs);
+		GameState->ServerSetRuleset(Clamped);
 	}
 	else
 	{
 		// No rules GameState in this world (a unit-test map, say). Fall back to this player only so
-		// the host still plays with the rules it just typed.
-		UE_LOG(LogSandbox, Warning, TEXT("No AWishCraftGameState found - applying the rules to this player only"));
-		ApplyRuleset(Result.Specs);
+		// the host still plays with the rules it just proposed.
+		UE_LOG(LogRecipe, Warning, TEXT("No AWishCraftGameState found - applying the rules to this player only"));
+		ApplyRuleset(Clamped);
 	}
 
-	const FString Message = FString::Printf(TEXT("Rules applied: %s"), *FString::JoinBy(Loadout, TEXT(", "), [](const FAbilitySpec& Spec) { return Spec.Token.ToString(); }));
-	UE_LOG(LogSandbox, Log, TEXT("%s"), *Message);
+	const FString Message = FString::Printf(TEXT("Rules applied: %s"),
+		*FString::JoinBy(Clamped, TEXT(", "), [](const FAbilityRecipe& Recipe) { return Recipe.ToString(); }));
+	UE_LOG(LogRecipe, Log, TEXT("%s"), *Message);
 	OnLoadoutMessage.Broadcast(Message);
 	return true;
 }
 
-void UAbilityLoadoutManager::RequestSetLoadout(const TArray<FName>& Tokens)
+void UAbilityLoadoutManager::RequestSetLoadout(const TArray<FAbilityRecipe>& Recipes)
 {
-	ServerSetLoadoutRPC(Tokens);
+	// Server RPCs invoked on the authority run locally, so this is correct for host and clients.
+	ServerSetLoadoutRPC(Recipes);
 }
 
-void UAbilityLoadoutManager::ServerSetLoadoutRPC_Implementation(const TArray<FName>& Tokens)
+void UAbilityLoadoutManager::ServerSetLoadoutRPC_Implementation(const TArray<FAbilityRecipe>& Recipes)
 {
 	FString Error;
-	ServerSetLoadout(Tokens, Error);
-}
-
-void UAbilityLoadoutManager::RequestActivateCategory(EAbilityCategory Category)
-{
-	const FName Token = FindTokenByCategory(Category);
-	if (Token.IsNone())
-	{
-		UE_LOG(LogSandbox, Log, TEXT("No ability equipped for that category"));
-		return;
-	}
-	RequestActivateToken(Token);
-}
-
-void UAbilityLoadoutManager::RequestActivateToken(FName Token)
-{
-	if (Token.IsNone())
-	{
-		return;
-	}
-
-	// Server RPCs invoked on the authority run locally, so this is correct for host and clients.
-	ServerActivateRPC(Token);
-}
-
-void UAbilityLoadoutManager::ServerActivateRPC_Implementation(FName Token)
-{
-	UAbilityComponentBase* Component = FindAbilityComponent(Token);
-	if (!Component)
-	{
-		UE_LOG(LogSandbox, Log, TEXT("Activation ignored: %s is not equipped"), *Token.ToString());
-		return;
-	}
-
-	if (!Component->CanActivate())
-	{
-		UE_LOG(LogSandbox, Log, TEXT("Activation ignored: %s is on cooldown (%.2fs)"), *Token.ToString(), GetCooldownRemaining(Token));
-		return;
-	}
-
-	FAbilityState* State = States.FindByPredicate([Token](const FAbilityState& Candidate) { return Candidate.Token == Token; });
-	if (!State)
-	{
-		FAbilityState NewState;
-		NewState.Token = Token;
-		States.Add(NewState);
-		State = &States.Last();
-	}
-
-	State->LastActivationServerTime = GetServerTimeSeconds();
-	State->bActive = true;
-
-	const float Duration = Component->BeginEffect();
-	PlayEffectOnPawn(Token, true);
-
-	if (Duration > 0.f)
-	{
-		FTimerHandle& Handle = EndTimers.FindOrAdd(Token);
-		GetWorld()->GetTimerManager().SetTimer(Handle,
-			FTimerDelegate::CreateWeakLambda(this, [this, Token]() { EndActiveAbility(Token); }),
-			Duration, false);
-	}
-	else
-	{
-		State->bActive = false;
-	}
-
-	NotifyStateChanged();
-}
-
-void UAbilityLoadoutManager::EndActiveAbility(FName Token)
-{
-	if (UAbilityComponentBase* Component = FindAbilityComponent(Token))
-	{
-		Component->EndEffect();
-	}
-
-	if (FAbilityState* State = States.FindByPredicate([Token](const FAbilityState& Candidate) { return Candidate.Token == Token; }))
-	{
-		State->bActive = false;
-	}
-
-	EndTimers.Remove(Token);
-	PlayEffectOnPawn(Token, false);
-	NotifyStateChanged();
-}
-
-void UAbilityLoadoutManager::PlayEffectOnPawn(FName Token, bool bStarting)
-{
-	// This manager lives on the PlayerController, and a PlayerController's RPCs only reach the
-	// connection that owns it. The pawn replicates to everyone, so the cosmetic travels there.
-	if (AWishCraftCharacter* WishCharacter = Cast<AWishCraftCharacter>(GetOwningPawn()))
-	{
-		WishCharacter->PlayAbilityEffect(Token, bStarting);
-	}
+	ServerSetLoadout(Recipes, Error);
 }

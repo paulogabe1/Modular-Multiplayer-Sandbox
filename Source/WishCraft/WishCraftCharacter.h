@@ -257,8 +257,12 @@ protected:
 	UFUNCTION(Exec)
 	void CastRecipeAbility();
 
-	/** Asks the server to activate whatever is equipped in this category */
-	void ActivateCategory(EAbilityCategory Category);
+	/**
+	 * Asks the server to cast the recipe in Slot. Slots are positional, so the first ability key casts
+	 * slot 0. The Offense/Defense/Mobility names on the input actions are what those keys used to mean;
+	 * they are kept only so the existing InputAction assets do not have to be renamed.
+	 */
+	void ActivateSlot(int32 Slot);
 
 	/** Server-side death notification */
 	UFUNCTION()

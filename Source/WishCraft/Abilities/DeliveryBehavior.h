@@ -10,7 +10,6 @@
 #include "DeliveryBehavior.generated.h"
 
 class AActor;
-class UAbilityRecipeDataAsset;
 class URulesetDataAsset;
 class UWorld;
 
@@ -41,8 +40,13 @@ public:
 	/** Builds the behaviour for a delivery. Cheap, so the caller may rebuild rather than cache. */
 	static UDeliveryBehavior* MakeFor(EDelivery Delivery, UObject* Outer);
 
-	/** Server only. Returns false when nothing could be delivered. */
-	virtual bool Execute(AActor* Caster, const UAbilityRecipeDataAsset& Source, const URulesetDataAsset* Rules);
+	/**
+	 * Server only. Returns false when nothing could be delivered.
+	 *
+	 * Takes a bare recipe rather than an authored asset: the replicated ruleset carries FAbilityRecipe
+	 * values, so the delivery layer must not need anything the struct does not hold.
+	 */
+	virtual bool Execute(AActor* Caster, const FAbilityRecipe& Recipe, const URulesetDataAsset* Rules);
 
 	virtual EDelivery GetDelivery() const;
 };
@@ -54,7 +58,7 @@ class USelfDelivery : public UDeliveryBehavior
 	GENERATED_BODY()
 
 public:
-	virtual bool Execute(AActor* Caster, const UAbilityRecipeDataAsset& Source, const URulesetDataAsset* Rules) override;
+	virtual bool Execute(AActor* Caster, const FAbilityRecipe& Recipe, const URulesetDataAsset* Rules) override;
 	virtual EDelivery GetDelivery() const override { return EDelivery::Self; }
 };
 
@@ -65,6 +69,6 @@ class UProjectileDelivery : public UDeliveryBehavior
 	GENERATED_BODY()
 
 public:
-	virtual bool Execute(AActor* Caster, const UAbilityRecipeDataAsset& Source, const URulesetDataAsset* Rules) override;
+	virtual bool Execute(AActor* Caster, const FAbilityRecipe& Recipe, const URulesetDataAsset* Rules) override;
 	virtual EDelivery GetDelivery() const override { return EDelivery::Projectile; }
 };

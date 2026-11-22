@@ -167,16 +167,6 @@ void AWishCraftCharacter::PlayAbilityEffect(FName Token, bool bStarting)
 
 void AWishCraftCharacter::MulticastAbilityEffect_Implementation(FName Token, bool bStarting)
 {
-	// Runs on the server and on every client that can see this character. The server and the
-	// owning client also hold the ability component, so per-ability logic keeps firing there.
-	if (UAbilityLoadoutManager* LoadoutManager = GetLoadoutManager())
-	{
-		if (UAbilityComponentBase* Component = LoadoutManager->FindAbilityComponent(Token))
-		{
-			Component->HandleCosmetic(bStarting);
-		}
-	}
-
 	// Every machine that can see this character runs the VFX. The effect is read from the token table
 	// rather than from an ability component, which is what lets a viewer with no component render it.
 	PlayTokenEffect(Token, bStarting);
@@ -444,34 +434,32 @@ UAbilityLoadoutManager* AWishCraftCharacter::GetLoadoutManager() const
 
 void AWishCraftCharacter::OnAbilityOffense()
 {
-	ActivateCategory(EAbilityCategory::Offense);
+	ActivateSlot(0);
 }
 
 void AWishCraftCharacter::OnAbilityDefense()
 {
-	ActivateCategory(EAbilityCategory::Defense);
+	ActivateSlot(1);
 }
 
 void AWishCraftCharacter::OnAbilityMobility()
 {
-	ActivateCategory(EAbilityCategory::Mobility);
+	ActivateSlot(2);
 }
 
-void AWishCraftCharacter::ActivateCategory(EAbilityCategory Category)
+void AWishCraftCharacter::ActivateSlot(int32 Slot)
 {
-	// Input arrives on the owning client; the manager routes the request to the server
+	// Input arrives on the owning client; the loadout manager routes the request to the server.
 	if (UAbilityLoadoutManager* Manager = GetLoadoutManager())
 	{
-		Manager->RequestActivateCategory(Category);
+		Manager->RequestActivateSlot(Slot);
 	}
 }
 
 void AWishCraftCharacter::OnRecipeAbility()
 {
-	if (RecipeAbility)
-	{
-		RecipeAbility->RequestActivate();
-	}
+	// The R key casts the first slot, so a capture pass has a single-key hook for the whole chain.
+	ActivateSlot(0);
 }
 
 void AWishCraftCharacter::CastRecipeAbility()

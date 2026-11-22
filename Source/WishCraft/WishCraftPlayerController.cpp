@@ -4,6 +4,17 @@
 #include "WishCraftPlayerController.h"
 #include "Abilities/AbilityLoadoutManager.h"
 #include "Abilities/AbilityTokenTable.h"
+
+namespace
+{
+	/**
+	 * One statement of one fact, shared by every remaining entry point, so the retirement of the
+	 * token loadout cannot be described three slightly different ways.
+	 */
+	const TCHAR* RetiredRuleMessage = TEXT("Abilities are built from recipes now, so a typed rule cannot "
+		"produce a loadout until the intent layer speaks the recipe vocabulary. The ability keys still "
+		"cast the current loadout.");
+}
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
@@ -71,7 +82,7 @@ void AWishCraftPlayerController::OnPossess(APawn* InPawn)
 	// typed them - pulls them from that single replicated source. A fresh spawn starts with empty
 	// States, so every cooldown is expired by design.
 	AbilityLoadoutManager->PullRulesetFromGameState();
-	AbilityLoadoutManager->RefreshAbilityComponents();
+	AbilityLoadoutManager->PushLoadoutToPawn();
 }
 
 void AWishCraftPlayerController::AcknowledgePossession(APawn* InPawn)
@@ -80,7 +91,7 @@ void AWishCraftPlayerController::AcknowledgePossession(APawn* InPawn)
 
 	if (AbilityLoadoutManager)
 	{
-		AbilityLoadoutManager->RefreshAbilityComponents();
+		AbilityLoadoutManager->PushLoadoutToPawn();
 	}
 }
 
@@ -136,10 +147,24 @@ bool AWishCraftPlayerController::SubmitRuleText(const FString& RuleText, FString
 		OutError = TEXT("A rule request is already being checked. Please wait.");
 		return false;
 	}
-	const UAbilityTokenTable* Table = AbilityLoadoutManager ? AbilityLoadoutManager->GetTokenTable() : nullptr;
-	if (!Table || RuleText.TrimStartAndEnd().IsEmpty() || RuleText.Len() > 2048)
+	if (RuleText.TrimStartAndEnd().IsEmpty() || RuleText.Len() > 2048)
 	{
-		OutError = TEXT("Type a rule of 1 to 2048 characters and make sure the ability list is loaded.");
+		OutError = TEXT("Type a rule of 1 to 2048 characters.");
+		return false;
+	}
+
+	// Phase 3 retired the token loadout: a match's rules are a list of recipes now, so a typed
+	// sentence cannot produce one until the intent layer speaks the recipe vocabulary. Say so here
+	// rather than send the sentence to a service whose answer no longer describes a loadout.
+	OutError = RetiredRuleMessage;
+	UE_LOG(LogSandbox, Warning, TEXT("Rule text rejected: %s"), *OutError);
+	return false;
+
+	// Unreachable until then. Left compiling on purpose: the model plumbing is going to be repointed
+	// at recipes, not rewritten from nothing.
+	const UAbilityTokenTable* Table = UAbilityTokenTable::GetDefaultTable();
+	if (!Table)
+	{
 		return false;
 	}
 
@@ -216,8 +241,9 @@ bool AWishCraftPlayerController::SubmitRuleText(const FString& RuleText, FString
 				ApplyKeywordFallback(RuleText, TEXT("model abstained"));
 				return;
 				}
-				FString Error;
-				const bool bApplied = AbilityLoadoutManager && AbilityLoadoutManager->ServerSetIntentJson(Json, Error);
+					FString Error;
+					// The service still answers in ability names, which no longer describe a loadout.
+					const bool bApplied = false;
 				FinishRuleRequest(bApplied, bApplied
 					? (Source.IsEmpty()
 						? FString(TEXT("Rules applied (intent model)."))
@@ -237,14 +263,8 @@ bool AWishCraftPlayerController::SubmitRuleText(const FString& RuleText, FString
 void AWishCraftPlayerController::ApplyKeywordFallback(const FString& RuleText, const FString& Reason)
 {
 	UE_LOG(LogSandbox, Warning, TEXT("Intent keyword fallback: %s"), *Reason);
-	FString Error;
-	TArray<FName> Tokens;
-	const UAbilityTokenTable* Table = AbilityLoadoutManager ? AbilityLoadoutManager->GetTokenTable() : nullptr;
-	const bool bApplied = URuleParserLibrary::ParseRuleText(RuleText, Table, Tokens, Error)
-		&& AbilityLoadoutManager->ServerSetLoadout(Tokens, Error);
-	FinishRuleRequest(bApplied, bApplied
-		? FString::Printf(TEXT("Rules applied (keyword fallback: %s)."), *Reason)
-		: FString::Printf(TEXT("Rules rejected: %s"), *Error));
+	// The keyword parser matches ability names, which no longer describe a loadout.
+	FinishRuleRequest(false, FString::Printf(TEXT("Rules rejected: %s"), RetiredRuleMessage));
 }
 
 void AWishCraftPlayerController::FinishRuleRequest(bool bApplied, const FString& Message)
@@ -284,46 +304,16 @@ void AWishCraftPlayerController::RulesModel(const FString& RuleText)
 
 bool AWishCraftPlayerController::ApplyRuleText(const FString& RuleText, FString& OutError)
 {
-	OutError.Empty();
-	if (bRuleRequestPending)
-	{
-		OutError = TEXT("Wait for the pending model request before changing rules.");
-		return false;
-	}
-
-	if (!AbilityLoadoutManager)
-	{
-		OutError = TEXT("The loadout manager is missing on this controller.");
-		return false;
-	}
-
-	const UAbilityTokenTable* Table = AbilityLoadoutManager->GetTokenTable();
-
-	TArray<FName> Tokens;
-	if (!URuleParserLibrary::ParseRuleText(RuleText, Table, Tokens, OutError))
-	{
-		return false;
-	}
-
-	return AbilityLoadoutManager->ServerSetLoadout(Tokens, OutError);
+	OutError = RetiredRuleMessage;
+	UE_LOG(LogSandbox, Warning, TEXT("Rule text rejected: %s"), *OutError);
+	return false;
 }
 
 bool AWishCraftPlayerController::ApplyRawTokens(const TArray<FName>& Tokens, FString& OutError)
 {
-	OutError.Empty();
-	if (bRuleRequestPending)
-	{
-		OutError = TEXT("Wait for the pending model request before changing rules.");
-		return false;
-	}
-
-	if (!AbilityLoadoutManager)
-	{
-		OutError = TEXT("The loadout manager is missing on this controller.");
-		return false;
-	}
-
-	return AbilityLoadoutManager->ServerSetLoadout(Tokens, OutError);
+	OutError = RetiredRuleMessage;
+	UE_LOG(LogSandbox, Warning, TEXT("Raw ability list rejected: %s"), *OutError);
+	return false;
 }
 
 void AWishCraftPlayerController::Rules(const FString& RuleText)

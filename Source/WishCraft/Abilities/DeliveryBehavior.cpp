@@ -1,6 +1,5 @@
 #include "Abilities/DeliveryBehavior.h"
 
-#include "Abilities/AbilityRecipeDataAsset.h"
 #include "Abilities/RecipeEffectRunner.h"
 #include "Abilities/RecipeProjectile.h"
 #include "Abilities/RulesetDataAsset.h"
@@ -10,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "RecipeSettings.h"
 
 namespace RecipeShape
 {
@@ -84,7 +84,7 @@ UDeliveryBehavior* UDeliveryBehavior::MakeFor(EDelivery Delivery, UObject* Outer
 	}
 }
 
-bool UDeliveryBehavior::Execute(AActor* Caster, const UAbilityRecipeDataAsset& Source, const URulesetDataAsset* Rules)
+bool UDeliveryBehavior::Execute(AActor* Caster, const FAbilityRecipe& Recipe, const URulesetDataAsset* Rules)
 {
 	return false;
 }
@@ -94,7 +94,7 @@ EDelivery UDeliveryBehavior::GetDelivery() const
 	return EDelivery::Self;
 }
 
-bool USelfDelivery::Execute(AActor* Caster, const UAbilityRecipeDataAsset& Source, const URulesetDataAsset* Rules)
+bool USelfDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, const URulesetDataAsset* Rules)
 {
 	if (!Caster || !Caster->HasAuthority())
 	{
@@ -102,19 +102,19 @@ bool USelfDelivery::Execute(AActor* Caster, const UAbilityRecipeDataAsset& Sourc
 	}
 
 	TArray<AActor*> Targets;
-	RecipeShape::GatherTargets(Caster->GetWorld(), Source.Recipe.Shape, Caster->GetActorLocation(),
+	RecipeShape::GatherTargets(Caster->GetWorld(), Recipe.Shape, Caster->GetActorLocation(),
 		Caster->GetActorForwardVector(), Caster, nullptr, Targets);
 
 	for (AActor* Target : Targets)
 	{
 		const FEffectContext Context = URecipeEffectRunner::MakeContext(Target, Caster);
-		URecipeEffectRunner::ApplyAll(Context, Source.Recipe.Effects, Rules);
+		URecipeEffectRunner::ApplyAll(Context, Recipe.Effects, Rules);
 	}
 
 	return true;
 }
 
-bool UProjectileDelivery::Execute(AActor* Caster, const UAbilityRecipeDataAsset& Source, const URulesetDataAsset* Rules)
+bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, const URulesetDataAsset* Rules)
 {
 	if (!Caster || !Caster->HasAuthority())
 	{
@@ -139,20 +139,21 @@ bool UProjectileDelivery::Execute(AActor* Caster, const UAbilityRecipeDataAsset&
 	SpawnParams.Instigator = Cast<APawn>(Caster);
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	// Resolved to UClass* first: a conditional mixing TSubclassOf with UClass* has no single result type.
-	UClass* ProjectileClass = Source.ProjectileClass ? Source.ProjectileClass.Get() : ARecipeProjectile::StaticClass();
+	// Project-level, not per recipe: a recipe that arrives from a parsed sentence has no asset to carry
+	// a class on, and which actor flies is a delivery detail rather than part of the ability's identity.
+	UClass* ProjectileClass = URecipeSettings::GetProjectileClass();
 
 	ARecipeProjectile* Projectile = World->SpawnActor<ARecipeProjectile>(ProjectileClass, SpawnLocation, EyeRotation, SpawnParams);
 	if (!Projectile)
 	{
-		UE_LOG(LogRecipe, Error, TEXT("Failed to spawn the projectile for %s."), *Source.GetName());
+		UE_LOG(LogRecipe, Error, TEXT("Failed to spawn the projectile for %s."), *Recipe.ToString());
 		return false;
 	}
 
 	// The recipe is server state: the impact resolves on the server, and the cosmetic half replicates
 	// through the base class's multicast.
-	Projectile->SetRecipe(Source.Recipe, const_cast<URulesetDataAsset*>(Rules));
-	Projectile->LaunchProjectile(Caster->GetInstigatorController(), Source.ProjectileSpeed, 0.f);
+	Projectile->SetRecipe(Recipe, const_cast<URulesetDataAsset*>(Rules));
+	Projectile->LaunchProjectile(Caster->GetInstigatorController(), URecipeSettings::GetProjectileSpeed(), 0.f);
 
 	return true;
 }

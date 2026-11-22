@@ -39,7 +39,10 @@ APawn* UAbilityComponentBase::GetAvatarPawn() const
 
 float UAbilityComponentBase::GetCooldownRemaining() const
 {
-	return LoadoutManager ? LoadoutManager->GetCooldownRemaining(Token) : 0.f;
+	// The per-token activation state this used to read lived on the loadout manager, which now carries
+	// recipes rather than tokens. Nothing instantiates one of these components any more: the cooldown
+	// that matters is URecipeAbilityComponent's per-slot one.
+	return 0.f;
 }
 
 float UAbilityComponentBase::BeginEffect()

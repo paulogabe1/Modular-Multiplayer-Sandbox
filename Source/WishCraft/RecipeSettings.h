@@ -6,6 +6,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "RecipeSettings.generated.h"
 
+class ARecipeProjectile;
 class UAbilityRecipeDataAsset;
 class URulesetDataAsset;
 
@@ -21,15 +22,34 @@ public:
 	TSoftObjectPtr<URulesetDataAsset> DefaultRuleset;
 
 	/**
-	 * The recipe the prototype pawn casts. Set to DA_Recipe_Fireball so the recipe path runs beside the
-	 * token build without either one having to know about the other.
+	 * Seeds the match loadout when no rules have been published yet, so a fresh match is castable
+	 * without any player typing anything. Set to DA_Recipe_Fireball.
 	 */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Recipes",
 		meta = (AllowedClasses = "/Script/WishCraft.AbilityRecipeDataAsset"))
 	TSoftObjectPtr<UAbilityRecipeDataAsset> DefaultRecipe;
 
+	/**
+	 * Projectile spawned by an EDelivery::Projectile recipe. Empty falls back to ARecipeProjectile.
+	 * These two live here rather than on each recipe because a recipe's identity is its tuple plus its
+	 * effect list: how fast its projectile flies is a delivery setting, not part of what the ability is.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Recipes",
+		meta = (AllowedClasses = "/Script/WishCraft.RecipeProjectile"))
+	TSoftClassPtr<ARecipeProjectile> ProjectileClass;
+
+	/** Launch speed for a projectile recipe, in unreal units per second. */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Recipes")
+	float ProjectileSpeed = 2500.f;
+
 	/** Resolves DefaultRuleset, logging an error when it is unset or fails to load. May return null. */
 	static const URulesetDataAsset* GetRuleset();
+
+	/** Resolved projectile class. Never returns null: an unset or unloadable value falls back. */
+	static UClass* GetProjectileClass();
+
+	/** Resolved projectile launch speed. */
+	static float GetProjectileSpeed();
 
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }
 };

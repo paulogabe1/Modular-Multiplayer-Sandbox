@@ -3,8 +3,10 @@
 #include "WishCraftGameState.h"
 
 #include "Abilities/AbilityLoadoutManager.h"
+#include "Abilities/AbilityRecipeDataAsset.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
+#include "RecipeSettings.h"
 #include "WishCraft.h"
 #include "WishCraftPlayerController.h"
 
@@ -23,14 +25,43 @@ void AWishCraftGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(AWishCraftGameState, Ruleset);
 }
 
-void AWishCraftGameState::ServerSetRuleset(const TArray<FAbilitySpec>& InSpecs)
+void AWishCraftGameState::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!HasAuthority() || Ruleset.Num() > 0)
+	{
+		return;
+	}
+
+	// A fresh match has no rules yet, so the ability keys would do nothing until somebody typed a
+	// sentence. Seed the one recipe the project settings name, and let the normal broadcast path
+	// carry it to every player.
+	const URecipeSettings* Settings = GetDefault<URecipeSettings>();
+	const UAbilityRecipeDataAsset* Seeded = Settings && !Settings->DefaultRecipe.IsNull()
+		? Settings->DefaultRecipe.LoadSynchronous()
+		: nullptr;
+
+	if (!Seeded)
+	{
+		UE_LOG(LogRecipe, Warning, TEXT("No seed recipe is set; the match starts with an empty loadout. "
+			"Project Settings > Game > WishCraft Recipes > Default Recipe."));
+		return;
+	}
+
+	TArray<FAbilityRecipe> Seed;
+	Seed.Add(Seeded->Recipe);
+	ServerSetRuleset(Seed);
+}
+
+void AWishCraftGameState::ServerSetRuleset(const TArray<FAbilityRecipe>& InRecipes)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	Ruleset = InSpecs;
+	Ruleset = InRecipes;
 
 	// The server never receives its own replication callback, so drive it manually here.
 	OnRep_Ruleset();
@@ -38,8 +69,8 @@ void AWishCraftGameState::ServerSetRuleset(const TArray<FAbilitySpec>& InSpecs)
 
 void AWishCraftGameState::OnRep_Ruleset()
 {
-	UE_LOG(LogSandbox, Log, TEXT("Ruleset replicated: %s"),
-		*FString::JoinBy(Ruleset, TEXT(", "), [](const FAbilitySpec& Spec) { return Spec.Token.ToString(); }));
+	UE_LOG(LogRecipe, Log, TEXT("Ruleset replicated: %s"),
+		*FString::JoinBy(Ruleset, TEXT(", "), [](const FAbilityRecipe& Recipe) { return Recipe.ToString(); }));
 
 	BroadcastRulesetChanged();
 }
