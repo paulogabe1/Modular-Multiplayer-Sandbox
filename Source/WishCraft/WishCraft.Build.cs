@@ -25,7 +25,9 @@ public class WishCraft : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "Json",
 			// The character casts to ASharedCameraManager to swap the view target, .cpp only.
-			"SharedCameraSystem" });
+			"SharedCameraSystem",
+			// URecipeSettings derives from UDeveloperSettings, which lives in this module, not Engine.
+			"DeveloperSettings" });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"WishCraft",

@@ -1,0 +1,151 @@
+#include "Abilities/RecipeEffectRunner.h"
+
+#include "Abilities/EffectDefinition.h"
+#include "Abilities/HealthComponent.h"
+#include "Abilities/RulesetDataAsset.h"
+#include "Abilities/StatusEffectComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Actor.h"
+
+FEffectContext URecipeEffectRunner::MakeContext(AActor* Target, AActor* Instigator)
+{
+	FEffectContext Context;
+	Context.Target = Target;
+	Context.Instigator = Instigator;
+
+	if (Target)
+	{
+		Context.TargetState = Target->FindComponentByClass<UStatusEffectComponent>();
+		Context.TargetHealth = Target->FindComponentByClass<UHealthComponent>();
+	}
+
+	return Context;
+}
+
+bool URecipeEffectRunner::CanApply(const FEffectContext& Context, const FEffectSpec& Spec, FString& OutReason)
+{
+	OutReason.Reset();
+
+	if (!Context.Target)
+	{
+		OutReason = TEXT("no target");
+		return false;
+	}
+
+	// Everything except Damage and Impulse writes state, so it needs the state component.
+	const bool bNeedsState = Spec.EffectType != EEffectType::Damage && Spec.EffectType != EEffectType::Impulse;
+	if (bNeedsState && !Context.TargetState)
+	{
+		OutReason = FString::Printf(TEXT("target has no UStatusEffectComponent, needed by %s"),
+			*RecipeText::EffectType(Spec.EffectType));
+		return false;
+	}
+
+	if (Spec.EffectType == EEffectType::Status && !Context.bAllowStatus)
+	{
+		// Section 5.2: a status inside a status is banned in the prototype. It removes depth limits and
+		// cycle checks, and it is what lets tag derivation look one level deep.
+		OutReason = TEXT("a status may not contain a status");
+		return false;
+	}
+
+	return true;
+}
+
+float URecipeEffectRunner::Apply(const FEffectContext& Context, const FEffectSpec& Spec, const URulesetDataAsset* Rules)
+{
+	FString Reason;
+	if (!CanApply(Context, Spec, Reason))
+	{
+		UE_LOG(LogRecipe, Warning, TEXT("Skipped %s: %s."), *RecipeText::EffectType(Spec.EffectType), *Reason);
+		return 0.f;
+	}
+
+	switch (Spec.EffectType)
+	{
+	case EEffectType::Damage:
+	{
+		// Shields soak before health, and only the remainder is handed on. This is the whole reason
+		// Absorb is resolved here rather than inside UHealthComponent, which stays untouched.
+		const float Unabsorbed = Context.TargetState ? Context.TargetState->ConsumeAbsorb(Spec.Amount) : Spec.Amount;
+		if (Context.TargetHealth && Unabsorbed > 0.f)
+		{
+			Context.TargetHealth->ApplyDamage(Unabsorbed, Context.Instigator);
+		}
+
+		return Unabsorbed;
+	}
+
+	case EEffectType::Status:
+	{
+		if (!Rules)
+		{
+			UE_LOG(LogRecipe, Error, TEXT("Status \"%s\" cannot be applied without a ruleset."),
+				*Spec.Template.ToString());
+			return 0.f;
+		}
+
+		const UStatusTemplate* Template = Rules->FindStatus(Spec.Template);
+		if (!Template)
+		{
+			UE_LOG(LogRecipe, Error, TEXT("Status \"%s\" is not in the ruleset."), *Spec.Template.ToString());
+			return 0.f;
+		}
+
+		Context.TargetState->ApplyStatus(*Template, Context.Instigator);
+		return Template->Duration;
+	}
+
+	case EEffectType::Absorb:
+	{
+		Context.TargetState->ApplyAbsorb(Spec.Amount, Spec.Duration);
+		return Spec.Amount;
+	}
+
+	case EEffectType::SpeedChange:
+	{
+		Context.TargetState->AddStatModifier(Context.ModifierSourceId, Spec.Multiplier, Spec.Duration);
+		return Spec.Multiplier;
+	}
+
+	case EEffectType::Impulse:
+	{
+		ACharacter* Character = Cast<ACharacter>(Context.Target);
+		if (!Character || Spec.Amount <= 0.f)
+		{
+			return 0.f;
+		}
+
+		// Away from the source. A top-down arena has no use for a vertical pop, so the direction is
+		// flattened and only the magnitude is applied along it.
+		FVector Direction = FVector::ForwardVector;
+		if (Context.Instigator)
+		{
+			Direction = Character->GetActorLocation() - Context.Instigator->GetActorLocation();
+			Direction.Z = 0.f;
+			Direction = Direction.GetSafeNormal();
+		}
+
+		Character->LaunchCharacter(Direction * Spec.Amount, true, false);
+		return Spec.Amount;
+	}
+
+	case EEffectType::Visibility:
+	{
+		Context.TargetState->SetVisibilityAlpha(Spec.Amount, Spec.Duration);
+		return Spec.Amount;
+	}
+
+	default:
+		return 0.f;
+	}
+}
+
+void URecipeEffectRunner::ApplyAll(const FEffectContext& Context, const TArray<FEffectSpec>& Effects, const URulesetDataAsset* Rules)
+{
+	for (const FEffectSpec& Spec : Effects)
+	{
+		Apply(Context, Spec, Rules);
+	}
+}

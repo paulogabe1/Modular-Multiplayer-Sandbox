@@ -1,0 +1,175 @@
+// The composition model: element, delivery, shape, and an effect list.
+//
+// Nothing in this file may carry a TMap. FAbilityRecipe travels inside a replicated array once the
+// loadout migration lands, and a replicated TMap serialises to nothing, so the effect list is an array
+// of plain scalar specs.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "RecipeTypes.generated.h"
+
+DECLARE_LOG_CATEGORY_EXTERN(LogRecipe, Log, All);
+
+/**
+ * Element. None is the elementless case and is first on purpose: a default-constructed recipe has no
+ * element, and every value here is written into any .uasset that references it, so new elements are
+ * APPENDED and never inserted.
+ */
+UENUM(BlueprintType)
+enum class EElement : uint8
+{
+	None		UMETA(DisplayName = "None"),
+	Fire		UMETA(DisplayName = "Fire"),
+	Water		UMETA(DisplayName = "Water"),
+	Ice			UMETA(DisplayName = "Ice"),
+	Lightning	UMETA(DisplayName = "Lightning")
+};
+
+/** How an ability reaches its targets. */
+UENUM(BlueprintType)
+enum class EDelivery : uint8
+{
+	Projectile	UMETA(DisplayName = "Projectile"),
+	Self		UMETA(DisplayName = "Self"),
+	Melee		UMETA(DisplayName = "Melee"),
+	Placed		UMETA(DisplayName = "Placed")
+};
+
+/** Who is hit. */
+UENUM(BlueprintType)
+enum class EShape : uint8
+{
+	Single	UMETA(DisplayName = "Single"),
+	Cone	UMETA(DisplayName = "Cone"),
+	Orb		UMETA(DisplayName = "Orb"),
+	Wall	UMETA(DisplayName = "Wall")
+};
+
+/** What an ability does to a target. Effects are scripted functions with arguments, not authored assets. */
+UENUM(BlueprintType)
+enum class EEffectType : uint8
+{
+	Damage		UMETA(DisplayName = "Damage"),
+	Status		UMETA(DisplayName = "Status"),
+	Absorb		UMETA(DisplayName = "Absorb"),
+	SpeedChange	UMETA(DisplayName = "Speed Change"),
+	Impulse		UMETA(DisplayName = "Impulse"),
+	Visibility	UMETA(DisplayName = "Visibility")
+};
+
+/**
+ * Gameplay tags.
+ *
+ * An ability's tags are DERIVED from its effects; nothing is tagged by hand per ability. That derivation
+ * is what lets two recipes share element, delivery and shape and still be different abilities - with a
+ * hand-assigned role, Invisibility and Speed Boost would collapse into one.
+ */
+UENUM(BlueprintType)
+enum class EEffectTag : uint8
+{
+	Offense		UMETA(DisplayName = "Offense"),
+	Defense		UMETA(DisplayName = "Defense"),
+	Utility		UMETA(DisplayName = "Utility"),
+	Stealth		UMETA(DisplayName = "Stealth"),
+	Control		UMETA(DisplayName = "Control"),
+	Mobility	UMETA(DisplayName = "Mobility"),
+	Debuff		UMETA(DisplayName = "Debuff")
+};
+
+/** When a status child fires. */
+UENUM(BlueprintType)
+enum class EEffectTiming : uint8
+{
+	OnApply		UMETA(DisplayName = "On Apply"),
+	OnTick		UMETA(DisplayName = "On Tick"),
+	OnExpire	UMETA(DisplayName = "On Expire")
+};
+
+/**
+ * One effect inside a recipe.
+ *
+ * Every field is a scalar. Which fields an effect actually uses is decided by its UEffectDefinition:
+ * an argument whose range is zero-width is clamped to zero by URulesetDataAsset::ClampEffectSpec, so an
+ * unused argument cannot smuggle a value through.
+ */
+USTRUCT(BlueprintType)
+struct FEffectSpec
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly)
+	EEffectType EffectType = EEffectType::Damage;
+
+	/** Status only: the UStatusTemplate row this spec names. */
+	UPROPERTY(BlueprintReadOnly)
+	FName Template = NAME_None;
+
+	/** Damage and Absorb amount, Impulse strength, or the Visibility alpha. */
+	UPROPERTY(BlueprintReadOnly)
+	float Amount = 0.f;
+
+	/** Status, Absorb, SpeedChange or Visibility duration, in seconds. */
+	UPROPERTY(BlueprintReadOnly)
+	float Duration = 0.f;
+
+	/** SpeedChange only: the stat multiplier, e.g. 1.5 or 0.6. */
+	UPROPERTY(BlueprintReadOnly)
+	float Multiplier = 0.f;
+
+	/** Status only: seconds between ticks. 0 means the status does not tick. */
+	UPROPERTY(BlueprintReadOnly)
+	float TickInterval = 0.f;
+
+	bool operator==(const FEffectSpec& Other) const;
+	bool operator!=(const FEffectSpec& Other) const { return !(*this == Other); }
+
+	FString ToString() const;
+};
+
+/**
+ * A composed ability.
+ *
+ * The ability's identity is this whole struct: element, delivery, shape AND its effect list. Two recipes
+ * may agree on the first three and be different abilities, because what they do differs.
+ */
+USTRUCT(BlueprintType)
+struct FAbilityRecipe
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly)
+	EElement Element = EElement::None;
+
+	UPROPERTY(BlueprintReadOnly)
+	EDelivery Delivery = EDelivery::Self;
+
+	UPROPERTY(BlueprintReadOnly)
+	EShape Shape = EShape::Single;
+
+	/** An array, never a TMap: this struct travels inside a replicated array. */
+	UPROPERTY(BlueprintReadOnly)
+	TArray<FEffectSpec> Effects;
+
+	UPROPERTY(BlueprintReadOnly)
+	float Cooldown = 3.f;
+
+	/**
+	 * Order-insensitive over Effects: the list is compared as a multiset, because [Damage, Burn] and
+	 * [Burn, Damage] are the same ability and must not be treated as two.
+	 */
+	bool operator==(const FAbilityRecipe& Other) const;
+	bool operator!=(const FAbilityRecipe& Other) const { return !(*this == Other); }
+
+	/** "Fire Projectile Single [Damage 15][Status Burn]" */
+	FString ToString() const;
+};
+
+/** Text for validation messages. Kept out of the enums so messages stay plain English. */
+namespace RecipeText
+{
+	FString Element(EElement Value);
+	FString Delivery(EDelivery Value);
+	FString Shape(EShape Value);
+	FString EffectType(EEffectType Value);
+	FString Tag(EEffectTag Value);
+}
