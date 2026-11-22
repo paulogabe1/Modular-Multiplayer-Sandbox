@@ -6,6 +6,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "RecipeSettings.generated.h"
 
+class UAbilityRecipeDataAsset;
 class URulesetDataAsset;
 
 UCLASS(config = Game, defaultconfig, meta = (DisplayName = "WishCraft Recipes"))
@@ -18,6 +19,14 @@ public:
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Recipes",
 		meta = (AllowedClasses = "/Script/WishCraft.RulesetDataAsset"))
 	TSoftObjectPtr<URulesetDataAsset> DefaultRuleset;
+
+	/**
+	 * The recipe the prototype pawn casts. Set to DA_Recipe_Fireball so the recipe path runs beside the
+	 * token build without either one having to know about the other.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Recipes",
+		meta = (AllowedClasses = "/Script/WishCraft.AbilityRecipeDataAsset"))
+	TSoftObjectPtr<UAbilityRecipeDataAsset> DefaultRecipe;
 
 	/** Resolves DefaultRuleset, logging an error when it is unset or fails to load. May return null. */
 	static const URulesetDataAsset* GetRuleset();

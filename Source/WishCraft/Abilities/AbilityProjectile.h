@@ -70,7 +70,7 @@ protected:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastExplode();
 
-	void Explode(AActor* DirectHitActor);
+	virtual void Explode(AActor* DirectHitActor);
 
 	UPROPERTY(Replicated)
 	TObjectPtr<AController> InstigatorController;

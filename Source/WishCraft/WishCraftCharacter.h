@@ -13,6 +13,8 @@ class UCameraComponent;
 class UInputAction;
 class UHealthComponent;
 class UAbilityLoadoutManager;
+class UStatusEffectComponent;
+class URecipeAbilityComponent;
 class UNiagaraComponent;
 struct FInputActionValue;
 class FLifetimeProperty;
@@ -43,6 +45,14 @@ class AWishCraftCharacter : public ACharacter
 	/** Health, used by fireball damage and by the match flow */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	UHealthComponent* HealthComponent;
+
+	/** Statuses, shields, stat modifiers and visibility left behind by recipe effects */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	UStatusEffectComponent* StatusEffects;
+
+	/** The equipped recipe and its server-authoritative activation. Runs beside the token components. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	URecipeAbilityComponent* RecipeAbility;
 	
 protected:
 
@@ -241,6 +251,11 @@ protected:
 	void OnAbilityDefense();
 	void OnAbilityMobility();
 	void OnRulePanel();
+	void OnRecipeAbility();
+
+	/** Console hook for the recipe ability, so a capture pass can cast without a key press. */
+	UFUNCTION(Exec)
+	void CastRecipeAbility();
 
 	/** Asks the server to activate whatever is equipped in this category */
 	void ActivateCategory(EAbilityCategory Category);

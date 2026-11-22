@@ -22,6 +22,9 @@
 #include "Net/UnrealNetwork.h"
 #include "Abilities/AbilityComponentBase.h"
 #include "Abilities/AbilityTokenTable.h"
+#include "Abilities/RecipeAbilityComponent.h"
+#include "Abilities/StatusEffectComponent.h"
+#include "InputCoreTypes.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "Components/AudioComponent.h"
@@ -68,6 +71,11 @@ AWishCraftCharacter::AWishCraftCharacter()
 
 	// Health lives on the character so projectiles and the match flow share one source of truth
 	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
+
+	// Recipe-path state. Additive on purpose: the token components are created by the loadout manager and
+	// are untouched by any of this.
+	StatusEffects = CreateDefaultSubobject<UStatusEffectComponent>(TEXT("StatusEffects"));
+	RecipeAbility = CreateDefaultSubobject<URecipeAbilityComponent>(TEXT("RecipeAbility"));
 
 	// Cosmetic feedback. Resolved here rather than on first use, so a wrong path is a startup warning
 	// instead of a silent no-op at the exact moment a player is hit.
@@ -275,6 +283,13 @@ void AWishCraftCharacter::BeginPlay()
 
 void AWishCraftCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
+	// Recipe ability. A raw key binding on purpose: it needs no InputAction or mapping-context asset, so the
+	// recipe path is proven without touching the input assets the token build already uses.
+	if (PlayerInputComponent && RecipeAbility)
+	{
+		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AWishCraftCharacter::OnRecipeAbility);
+	}
+
 	// Set up action bindings
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent)) {
 		
@@ -449,6 +464,20 @@ void AWishCraftCharacter::ActivateCategory(EAbilityCategory Category)
 	{
 		Manager->RequestActivateCategory(Category);
 	}
+}
+
+void AWishCraftCharacter::OnRecipeAbility()
+{
+	if (RecipeAbility)
+	{
+		RecipeAbility->RequestActivate();
+	}
+}
+
+void AWishCraftCharacter::CastRecipeAbility()
+{
+	// Same path as the key, so a capture pass proves the real chain rather than a test-only shortcut.
+	OnRecipeAbility();
 }
 
 void AWishCraftCharacter::OnRulePanel()
