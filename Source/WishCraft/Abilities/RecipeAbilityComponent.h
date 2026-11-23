@@ -53,6 +53,16 @@ public:
 	/** Replaces the loadout. Server cooldowns are cleared, because the recipes they measured are gone. */
 	void SetRecipes(const TArray<FAbilityRecipe>& InRecipes);
 
+	/**
+	 * Plays the delivery's shared cast effect on every machine, recoloured by the recipe's element.
+	 *
+	 * Cosmetic only, and deliberately Unreliable: the server has already decided the outcome by the time
+	 * this runs, so a dropped effect costs a visual and never a rule.
+	 */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayCastEffect(EDelivery Delivery, FLinearColor ElementColor, FName ColorParameter,
+		FVector Location, FRotator Rotation);
+
 protected:
 	virtual void BeginPlay() override;
 

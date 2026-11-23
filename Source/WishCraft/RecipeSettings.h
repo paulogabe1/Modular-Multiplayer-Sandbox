@@ -8,6 +8,7 @@
 
 class ARecipeProjectile;
 class UAbilityRecipeDataAsset;
+class URecipeCosmeticsDataAsset;
 class URulesetDataAsset;
 
 UCLASS(config = Game, defaultconfig, meta = (DisplayName = "WishCraft Recipes"))
@@ -42,6 +43,15 @@ public:
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Recipes")
 	float ProjectileSpeed = 2500.f;
 
+	/**
+	 * What each delivery looks like. A separate asset from the ruleset because the ruleset answers "may I
+	 * do this?" and this answers "what does it look like?": a cosmetic change must never be able to alter
+	 * what a recipe is allowed to do.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Cosmetics",
+		meta = (AllowedClasses = "/Script/WishCraft.RecipeCosmeticsDataAsset"))
+	TSoftObjectPtr<URecipeCosmeticsDataAsset> Cosmetics;
+
 	/** Resolves DefaultRuleset, logging an error when it is unset or fails to load. May return null. */
 	static const URulesetDataAsset* GetRuleset();
 
@@ -50,6 +60,9 @@ public:
 
 	/** Resolved projectile launch speed. */
 	static float GetProjectileSpeed();
+
+	/** Resolves Cosmetics, logging an error when it is unset or fails to load. May return null. */
+	static const URecipeCosmeticsDataAsset* GetCosmetics();
 
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }
 };

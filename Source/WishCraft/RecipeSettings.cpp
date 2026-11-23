@@ -1,5 +1,6 @@
 #include "RecipeSettings.h"
 
+#include "Abilities/RecipeCosmeticsDataAsset.h"
 #include "Abilities/RecipeProjectile.h"
 #include "Abilities/RecipeTypes.h"
 #include "Abilities/RulesetDataAsset.h"
@@ -24,6 +25,31 @@ const URulesetDataAsset* URecipeSettings::GetRuleset()
 	{
 		UE_LOG(LogRecipe, Error, TEXT("RecipeSettings names ruleset \"%s\", but it failed to load."),
 			*Settings->DefaultRuleset.ToString());
+	}
+
+	return Loaded;
+}
+
+const URecipeCosmeticsDataAsset* URecipeSettings::GetCosmetics()
+{
+	const URecipeSettings* Settings = GetDefault<URecipeSettings>();
+	if (!Settings)
+	{
+		return nullptr;
+	}
+
+	if (Settings->Cosmetics.IsNull())
+	{
+		UE_LOG(LogRecipe, Warning,
+			TEXT("No cosmetics asset is set. Project Settings > Game > WishCraft Recipes > Cosmetics."));
+		return nullptr;
+	}
+
+	const URecipeCosmeticsDataAsset* Loaded = Settings->Cosmetics.LoadSynchronous();
+	if (!Loaded)
+	{
+		UE_LOG(LogRecipe, Error, TEXT("RecipeSettings names cosmetics \"%s\", but it failed to load."),
+			*Settings->Cosmetics.ToString());
 	}
 
 	return Loaded;

@@ -2,10 +2,15 @@
 
 #include "Abilities/AbilityRecipeDataAsset.h"
 #include "Abilities/DeliveryBehavior.h"
+#include "Abilities/ElementDefinition.h"
+#include "Abilities/RecipeCosmeticsDataAsset.h"
 #include "Abilities/RulesetDataAsset.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameStateBase.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "RecipeSettings.h"
 
 URecipeAbilityComponent::URecipeAbilityComponent()
@@ -163,6 +168,30 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 		return false;
 	}
 
+	// Cosmetic only, and after Execute on purpose: the server has already decided the outcome, so the
+	// effect can be wrong without a rule being wrong. One system per delivery, recoloured from element
+	// data, is what keeps 4 deliveries x 3 elements from becoming 12 authored systems.
+	if (const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics())
+	{
+		if (Cosmetics->FindEffect(Recipe.Delivery))
+		{
+			const UElementDefinition* Element = Rules->FindElement(Recipe.Element);
+			const FLinearColor Colour = Element ? Element->Color : Cosmetics->FallbackColor;
+			const FName ColorParameter = Element && !Element->ColorParameter.IsNone()
+				? Element->ColorParameter
+				: Cosmetics->FallbackColorParameter;
+
+			// A projectile leaves the hand; everything else happens on the body.
+			const FVector Origin = Owner->GetActorLocation();
+			const FVector Offset = Recipe.Delivery == EDelivery::Projectile
+				? Owner->GetActorForwardVector() * 60.f + FVector(0.f, 0.f, 40.f)
+				: FVector(0.f, 0.f, 90.f);
+
+			MulticastPlayCastEffect(Recipe.Delivery, Colour, ColorParameter, Origin + Offset,
+				Owner->GetActorRotation());
+		}
+	}
+
 	const float Cooldown = FMath::Max(0.f, Recipe.Cooldown);
 	if (Cooldown > 0.f)
 	{
@@ -170,4 +199,29 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 	}
 
 	return true;
+}
+
+void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery Delivery, FLinearColor ElementColor,
+	FName ColorParameter, FVector Location, FRotator Rotation)
+{
+	const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics();
+	if (!Cosmetics)
+	{
+		return;
+	}
+
+	UNiagaraSystem* Effect = Cosmetics->FindEffect(Delivery);
+	UWorld* World = GetWorld();
+	if (!Effect || !World)
+	{
+		return;
+	}
+
+	UNiagaraComponent* Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, Effect, Location, Rotation,
+		FVector(1.f), /*bAutoDestroy*/ true);
+	if (Spawned)
+	{
+		// The one line the whole design turns on: the system is shared, the colour is the element's.
+		Spawned->SetVariableLinearColor(ColorParameter, ElementColor);
+	}
 }
