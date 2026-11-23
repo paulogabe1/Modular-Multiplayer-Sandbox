@@ -40,8 +40,17 @@ bool FWishCraftRecipeDeliveryTest::RunTest(const FString& Parameters)
 	RecipeShape::GatherTargets(nullptr, EShape::Single, FVector::ZeroVector, FVector::ForwardVector, nullptr, Caster, Targets);
 	TestEqual(TEXT("A miss has no targets"), Targets.Num(), 0);
 
-	// Cone and Wall are unimplemented. They log a warning and hit nothing; only an Error fails a test.
+	// Cone includes the pawn its projectile struck. With no world to query, the angle test has nothing else
+	// to consider, which is what keeps this testable without one.
 	RecipeShape::GatherTargets(nullptr, EShape::Cone, FVector::ZeroVector, FVector::ForwardVector, Hit, nullptr, Targets);
+	TestEqual(TEXT("A cone includes the pawn its projectile struck"), Targets.Num(), 1);
+	TestTrue(TEXT("The struck pawn is the cone's victim"), Targets.Num() == 1 && Targets[0] == Hit);
+
+	RecipeShape::GatherTargets(nullptr, EShape::Cone, FVector::ZeroVector, FVector::ForwardVector, nullptr, Caster, Targets);
+	TestEqual(TEXT("A cone with nothing to hit is empty"), Targets.Num(), 0);
+
+	// Wall is still unimplemented. It logs a warning and hits nothing; only an Error fails a test.
+	RecipeShape::GatherTargets(nullptr, EShape::Wall, FVector::ZeroVector, FVector::ForwardVector, Hit, nullptr, Targets);
 	TestEqual(TEXT("An unimplemented shape hits nothing rather than pretending"), Targets.Num(), 0);
 
 	return true;

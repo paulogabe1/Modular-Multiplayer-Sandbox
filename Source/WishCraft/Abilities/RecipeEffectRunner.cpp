@@ -144,8 +144,23 @@ float URecipeEffectRunner::Apply(const FEffectContext& Context, const FEffectSpe
 
 void URecipeEffectRunner::ApplyAll(const FEffectContext& Context, const TArray<FEffectSpec>& Effects, const URulesetDataAsset* Rules)
 {
+	// The caster is the instigator at every hit site, including a Self delivery, where the shape gathers the
+	// caster along with everyone around them. Resolving the recipient here rather than in each delivery is
+	// what lets one recipe carry a shield for its caster and a slow for everyone else.
+	const bool bTargetIsCaster = Context.Instigator != nullptr && Context.Instigator == Context.Target;
+
 	for (const FEffectSpec& Spec : Effects)
 	{
+		if (Spec.Recipient == EEffectRecipient::CasterOnly && !bTargetIsCaster)
+		{
+			continue;
+		}
+
+		if (Spec.Recipient == EEffectRecipient::OthersOnly && bTargetIsCaster)
+		{
+			continue;
+		}
+
 		Apply(Context, Spec, Rules);
 	}
 }

@@ -4,6 +4,7 @@
 
 #include "Abilities/AbilityLoadoutManager.h"
 #include "Abilities/AbilityRecipeDataAsset.h"
+#include "Abilities/RulesetDataAsset.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 #include "RecipeSettings.h"
@@ -34,9 +35,26 @@ void AWishCraftGameState::BeginPlay()
 		return;
 	}
 
-	// A fresh match has no rules yet, so the ability keys would do nothing until somebody typed a
-	// sentence. Seed the one recipe the project settings name, and let the normal broadcast path
-	// carry it to every player.
+	// A fresh match has no rules yet, so the ability keys would do nothing. The ruleset carries the
+	// authored loadout, which is where the prototype's three abilities live; let the normal broadcast
+	// path carry it to every player.
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	if (Rules && Rules->DefaultLoadout.Num() > 0)
+	{
+		// Reported rather than rejected: a loadout that no longer satisfies its own rules is a data bug
+		// worth seeing in the log, and the match still needs abilities to test the rest of the game with.
+		TArray<FString> Errors;
+		if (!Rules->IsLoadoutValid(Rules->DefaultLoadout, Errors))
+		{
+			UE_LOG(LogRecipe, Warning, TEXT("The ruleset's default loadout does not validate: %s"),
+				*FString::Join(Errors, TEXT(" ")));
+		}
+
+		ServerSetRuleset(Rules->DefaultLoadout);
+		return;
+	}
+
+	// Fallback for a ruleset that has no authored loadout: the single recipe in project settings.
 	const URecipeSettings* Settings = GetDefault<URecipeSettings>();
 	const UAbilityRecipeDataAsset* Seeded = Settings && !Settings->DefaultRecipe.IsNull()
 		? Settings->DefaultRecipe.LoadSynchronous()

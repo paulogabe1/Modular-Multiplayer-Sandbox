@@ -74,6 +74,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ruleset")
 	FAbilityParamRange CooldownRange;
 
+	/**
+	 * The recipes a fresh match starts with, seeded into AWishCraftGameState at BeginPlay.
+	 *
+	 * Authored here rather than in project settings because this is a DataAsset: its details panel edits an
+	 * array of recipes directly, where a config array in an ini is awkward to write and its CDO does not
+	 * refresh without a restart. The three prototype abilities live here, next to the rules that validate
+	 * them, so a recipe and the ruleset it must satisfy cannot drift apart.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ruleset")
+	TArray<FAbilityRecipe> DefaultLoadout;
+
 	const UElementDefinition* FindElement(EElement InElement) const;
 	const UEffectDefinition* FindEffect(EEffectType InEffect) const;
 	const UStatusTemplate* FindStatus(FName InTemplate) const;

@@ -14,6 +14,8 @@
 namespace RecipeShape
 {
 	const float OrbRadius = 250.f;
+	const float ConeRange = 500.f;
+	const float ConeHalfAngleDegrees = 45.f;
 
 	void GatherTargets(UWorld* World, EShape Shape, const FVector& Origin, const FVector& Direction,
 		AActor* DirectHit, const AActor* Ignored, TArray<AActor*>& OutTargets)
@@ -57,6 +59,46 @@ namespace RecipeShape
 		}
 
 		case EShape::Cone:
+		{
+			// The direct hit is always in. It is the pawn the projectile actually struck, and at point-blank
+			// range its offset from the origin is degenerate, so an angle test cannot classify it.
+			Accept(DirectHit);
+
+			if (!World)
+			{
+				break;
+			}
+
+			TArray<FOverlapResult> Overlaps;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(RecipeCone), false, Ignored);
+
+			if (World->OverlapMultiByChannel(Overlaps, Origin, FQuat::Identity, ECC_Pawn,
+				FCollisionShape::MakeSphere(ConeRange), Params))
+			{
+				// A sphere overlap is the broad phase; the narrow phase is the angle, so the result is the
+				// wedge in front rather than everything on every side.
+				const FVector Axis = Direction.GetSafeNormal();
+				const float MinDot = FMath::Cos(FMath::DegreesToRadians(ConeHalfAngleDegrees));
+
+				for (const FOverlapResult& Result : Overlaps)
+				{
+					AActor* Candidate = Result.GetActor();
+					if (!Candidate)
+					{
+						continue;
+					}
+
+					const FVector ToCandidate = Candidate->GetActorLocation() - Origin;
+					if (ToCandidate.IsNearlyZero() || FVector::DotProduct(ToCandidate.GetSafeNormal(), Axis) >= MinDot)
+					{
+						Accept(Candidate);
+					}
+				}
+			}
+
+			break;
+		}
+
 		case EShape::Wall:
 		default:
 			// Loud rather than silent: a recipe built with this shape deals nothing, and that has to be
@@ -104,6 +146,10 @@ bool USelfDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, const 
 	TArray<AActor*> Targets;
 	RecipeShape::GatherTargets(Caster->GetWorld(), Recipe.Shape, Caster->GetActorLocation(),
 		Caster->GetActorForwardVector(), Caster, nullptr, Targets);
+
+	// A Self recipe lands on its caster whatever the shape caught, so the caster is added explicitly rather
+	// than depending on an overlap query happening to include the pawn at its centre.
+	Targets.AddUnique(Caster);
 
 	for (AActor* Target : Targets)
 	{

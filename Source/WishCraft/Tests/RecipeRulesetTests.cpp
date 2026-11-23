@@ -85,8 +85,14 @@ namespace
 
 	FAbilityRecipe FrostShield()
 	{
-		return MakeRecipe(EElement::Ice, EDelivery::Self, EShape::Orb,
-			{ MakeAbsorb(30.f, 8.f), MakeStatus(TEXT("Slow"), 3.f, 0.f) });
+		// Section 5.4: the shield is for the caster, the slow is for everyone else the orb catches.
+		FEffectSpec Shield = MakeAbsorb(30.f, 8.f);
+		Shield.Recipient = EEffectRecipient::CasterOnly;
+
+		FEffectSpec Slow = MakeStatus(TEXT("Slow"), 3.f, 0.f);
+		Slow.Recipient = EEffectRecipient::OthersOnly;
+
+		return MakeRecipe(EElement::Ice, EDelivery::Self, EShape::Orb, { Shield, Slow });
 	}
 
 	FAbilityRecipe Invisibility()
@@ -316,6 +322,14 @@ bool FWishCraftRecipeIdentityTest::RunTest(const FString& Parameters)
 		{ MakeStatus(TEXT("Burn"), 5.f, 1.f), MakeDamage(15.f) });
 	TestTrue(TEXT("Effect order is not part of identity"), Ordered == Reversed);
 
+	// Who an effect lands on is part of what the ability is: the same damage with its debuff on the caster
+	// and its debuff on everyone else are two different abilities.
+	FEffectSpec BurnOnOthers = MakeStatus(TEXT("Burn"), 5.f, 1.f);
+	BurnOnOthers.Recipient = EEffectRecipient::OthersOnly;
+	const FAbilityRecipe Split = MakeRecipe(EElement::Fire, EDelivery::Projectile, EShape::Single,
+		{ MakeDamage(15.f), BurnOnOthers });
+	TestFalse(TEXT("A different recipient is a different ability"), Ordered == Split);
+
 	const FAbilityRecipe OtherStatus = MakeRecipe(EElement::Fire, EDelivery::Projectile, EShape::Single,
 		{ MakeDamage(15.f), MakeStatus(TEXT("Slow"), 5.f, 1.f) });
 	TestFalse(TEXT("A different status template is a different ability"), Ordered == OtherStatus);
@@ -422,6 +436,47 @@ bool FWishCraftRecipeAssetTablesTest::RunTest(const FString& Parameters)
 
 		TestTrue(FString::Printf(TEXT("Status row %s holds its own name"), *Pair.Key.ToString()),
 			Pair.Value->TemplateName == Pair.Key);
+	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWishCraftRecipeDefaultLoadoutTest,
+	"WishCraft.Recipe.DefaultLoadout", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWishCraftRecipeDefaultLoadoutTest::RunTest(const FString& Parameters)
+{
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	if (!Rules)
+	{
+		AddError(TEXT("No default ruleset is configured, so its default loadout cannot be checked"));
+		return false;
+	}
+
+	// The prototype's three abilities. A match that starts with fewer is a regression, not a preference.
+	TestEqual(TEXT("The authored ruleset seeds three abilities"), Rules->DefaultLoadout.Num(), 3);
+
+	// A seed its own rules reject would be a loadout the game cannot play with.
+	TArray<FString> Errors;
+	TestTrue(TEXT("The authored default loadout validates against the ruleset"),
+		Rules->IsLoadoutValid(Rules->DefaultLoadout, Errors));
+
+	for (const FString& Error : Errors)
+	{
+		AddError(FString::Printf(TEXT("Default loadout: %s"), *Error));
+	}
+
+	// An authored value outside its range would change the moment anything clamped it, so the seeded
+	// recipe has to already be what the clamp would produce.
+	for (const FAbilityRecipe& Recipe : Rules->DefaultLoadout)
+	{
+		FAbilityRecipe Clamped = Recipe;
+		for (FEffectSpec& Effect : Clamped.Effects)
+		{
+			Rules->ClampEffectSpec(Effect);
+		}
+
+		TestTrue(FString::Printf(TEXT("%s is authored within its ranges"), *Recipe.ToString()), Clamped == Recipe);
 	}
 
 	return true;

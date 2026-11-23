@@ -86,6 +86,24 @@ enum class EEffectTiming : uint8
 };
 
 /**
+ * Who inside a shape's selection an effect is meant for.
+ *
+ * A shape selects one set of actors, and most recipes act on all of it. Frost Shield (Section 5.4) is the
+ * exception the prototype has to express: the shield lands on the caster, the slow on everyone else the orb
+ * caught. Rather than give the recipe two target lists, an effect says which side of the shape it is for.
+ *
+ * The recipient is resolved against the caster, not against a team: a Status aimed at OthersOnly skips the
+ * instigator and hits every other target, which is what makes it a debuff rather than a buff.
+ */
+UENUM(BlueprintType)
+enum class EEffectRecipient : uint8
+{
+	Anyone		UMETA(DisplayName = "Anyone in the shape"),
+	CasterOnly	UMETA(DisplayName = "Caster only"),
+	OthersOnly	UMETA(DisplayName = "Everyone but the caster")
+};
+
+/**
  * One effect inside a recipe.
  *
  * Every field is a scalar. Which fields an effect actually uses is decided by its UEffectDefinition:
@@ -119,6 +137,13 @@ struct FEffectSpec
 	/** Status only: seconds between ticks. 0 means the status does not tick. */
 	UPROPERTY(BlueprintReadOnly)
 	float TickInterval = 0.f;
+
+	/**
+	 * Which part of the shape's selection this effect is for. Anyone by default, so a recipe authored before
+	 * this field existed keeps applying to every target it gathers.
+	 */
+	UPROPERTY(BlueprintReadOnly)
+	EEffectRecipient Recipient = EEffectRecipient::Anyone;
 
 	bool operator==(const FEffectSpec& Other) const;
 	bool operator!=(const FEffectSpec& Other) const { return !(*this == Other); }

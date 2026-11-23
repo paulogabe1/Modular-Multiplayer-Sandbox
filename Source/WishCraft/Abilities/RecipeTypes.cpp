@@ -89,7 +89,8 @@ bool FEffectSpec::operator==(const FEffectSpec& Other) const
 		&& FMath::IsNearlyEqual(Amount, Other.Amount)
 		&& FMath::IsNearlyEqual(Duration, Other.Duration)
 		&& FMath::IsNearlyEqual(Multiplier, Other.Multiplier)
-		&& FMath::IsNearlyEqual(TickInterval, Other.TickInterval);
+		&& FMath::IsNearlyEqual(TickInterval, Other.TickInterval)
+		&& Recipient == Other.Recipient;
 }
 
 FString FEffectSpec::ToString() const
@@ -114,6 +115,16 @@ FString FEffectSpec::ToString() const
 	if (!FMath::IsNearlyZero(Duration))
 	{
 		Result += FString::Printf(TEXT(" %.1fs"), Duration);
+	}
+
+	// Printed only when it is not the default, so the common effect reads the way it always has.
+	if (Recipient == EEffectRecipient::CasterOnly)
+	{
+		Result += TEXT(" on the caster");
+	}
+	else if (Recipient == EEffectRecipient::OthersOnly)
+	{
+		Result += TEXT(" on others");
 	}
 
 	return Result;
