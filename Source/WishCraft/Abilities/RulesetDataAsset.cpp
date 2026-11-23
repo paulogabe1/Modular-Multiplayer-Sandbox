@@ -200,3 +200,141 @@ bool URulesetDataAsset::ClampEffectSpec(FEffectSpec& Effect) const
 	Effect.Multiplier = Definition->MultiplierRange.ClampValue(Effect.Multiplier);
 	return true;
 }
+
+namespace
+{
+	/** True when every word of Needle appears as a whole word in Haystack. Both arguments are normalised. */
+	bool ContainsEveryWord(const FString& Haystack, const FString& Needle)
+	{
+		TArray<FString> Words;
+		Needle.ParseIntoArray(Words, TEXT(" "), true);
+		if (Words.Num() == 0)
+		{
+			return false;
+		}
+
+		// Padded so a word test is a substring test on whole tokens. Without this, "ice" would be found
+		// inside "nice" and a phrase would match text that never mentioned it.
+		const FString Padded = FString::Printf(TEXT(" %s "), *Haystack);
+
+		for (const FString& Word : Words)
+		{
+			if (!Padded.Contains(FString::Printf(TEXT(" %s "), *Word)))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	int32 CountWords(const FString& Normalized)
+	{
+		TArray<FString> Words;
+		Normalized.ParseIntoArray(Words, TEXT(" "), true);
+		return Words.Num();
+	}
+}
+
+FString URulesetDataAsset::NormalizePhrase(const FString& InPhrase)
+{
+	const FString Lowered = InPhrase.ToLower();
+
+	FString Out;
+	Out.Reserve(Lowered.Len());
+
+	// One space between words, never two, and never at either end: the typed text and the authored phrase
+	// have to reduce to the same string, or " Water  shield " would miss "water shield".
+	bool bPendingSpace = false;
+	for (const TCHAR Character : Lowered)
+	{
+		if (FChar::IsAlnum(Character))
+		{
+			if (bPendingSpace && !Out.IsEmpty())
+			{
+				Out.AppendChar(TEXT(' '));
+			}
+			bPendingSpace = false;
+			Out.AppendChar(Character);
+		}
+		else
+		{
+			bPendingSpace = true;
+		}
+	}
+
+	return Out;
+}
+
+bool URulesetDataAsset::ResolvePhrase(const FString& InPhrase, FAbilityRecipe& OutRecipe, FString& OutError) const
+{
+	OutError.Reset();
+
+	const FString Normalized = NormalizePhrase(InPhrase);
+	if (Normalized.IsEmpty())
+	{
+		OutError = TEXT("Type a phrase naming an ability, for example \"water shield\".");
+		return false;
+	}
+
+	// Exact match first: a phrase the player typed verbatim is never overruled by a row that merely
+	// shares a word with it.
+	for (const FRecipePhrase& Row : PhraseBook)
+	{
+		for (const FString& Phrase : Row.Phrases)
+		{
+			if (NormalizePhrase(Phrase) == Normalized)
+			{
+				OutRecipe = Row.Recipe;
+				return true;
+			}
+		}
+	}
+
+	// Then containment, longest row wins, so an input naming two abilities resolves to the more specific
+	// name rather than to whichever row happened to be authored first.
+	const FRecipePhrase* Best = nullptr;
+	int32 BestWords = 0;
+
+	for (const FRecipePhrase& Row : PhraseBook)
+	{
+		for (const FString& Phrase : Row.Phrases)
+		{
+			const FString NormalizedPhrase = NormalizePhrase(Phrase);
+			if (NormalizedPhrase.IsEmpty() || !ContainsEveryWord(Normalized, NormalizedPhrase))
+			{
+				continue;
+			}
+
+			const int32 Words = CountWords(NormalizedPhrase);
+			if (Words > BestWords)
+			{
+				BestWords = Words;
+				Best = &Row;
+			}
+		}
+	}
+
+	if (Best)
+	{
+		OutRecipe = Best->Recipe;
+		return true;
+	}
+
+	// A closed vocabulary that says nothing teaches the player nothing, so name what is understood.
+	TArray<FString> Known;
+	Known.Reserve(PhraseBook.Num());
+	for (const FRecipePhrase& Row : PhraseBook)
+	{
+		if (Row.Phrases.Num() > 0)
+		{
+			Known.Add(Row.Phrases[0]);
+		}
+	}
+
+	OutError = Known.Num() > 0
+		? FString::Printf(TEXT("I don't know \"%s\". Try: %s."), *InPhrase, *FString::Join(Known, TEXT(", ")))
+		: FString(TEXT("This ruleset has no phrases authored, so nothing can be typed yet."));
+
+	return false;
+}

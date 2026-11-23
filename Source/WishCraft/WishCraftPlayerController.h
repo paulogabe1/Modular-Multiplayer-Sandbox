@@ -30,7 +30,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Loadout")
 	UAbilityLoadoutManager* GetLoadoutManager() const { return AbilityLoadoutManager; }
 
-	/** Parses plain-text rules, validates them and applies them. Server only. */
+	/** Resolves a phrase against the ruleset's phrase book and adds it to the kit. Server only. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Rules")
+	bool ApplyPhrase(const FString& Phrase, FString& OutError);
+
+	/** Kept for the rule panel: a phrase is the only thing this accepts now. Server only. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Rules")
 	bool ApplyRuleText(const FString& RuleText, FString& OutError);
 

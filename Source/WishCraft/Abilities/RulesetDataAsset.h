@@ -29,6 +29,27 @@ struct FDeliveryConstraints
 };
 
 /**
+ * One ability as a player might name it, and the recipe that name means.
+ *
+ * This is the intent layer's first, deterministic step. A sentence layer can come later, but a phrase
+ * like "water shield" has to become a recipe before anything can be said about parameters. Synonyms are
+ * a list on the row rather than a separate asset, so a word that turns out to be wrong is corrected in
+ * the one row it belongs to and cannot drift away from the recipe it names.
+ */
+USTRUCT(BlueprintType)
+struct FRecipePhrase
+{
+	GENERATED_BODY()
+
+	/** Every spelling a player might type. Compared normalised, so case, spacing and punctuation are free. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	TArray<FString> Phrases;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FAbilityRecipe Recipe;
+};
+
+/**
  * The composition model's rules, as data.
  *
  * Section 5.6 is structural, so a hand-filled combination matrix would be 240 rows of which a handful
@@ -85,6 +106,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ruleset")
 	TArray<FAbilityRecipe> DefaultLoadout;
 
+	/**
+	 * The phrases the intent layer understands, and the recipe each one names.
+	 *
+	 * An array rather than a map for the same reason the loadout is: a map's iteration order is not stable
+	 * enough to say which row wins a tie, and a comment is cheaper than a tie-break rule nobody can see.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ruleset")
+	TArray<FRecipePhrase> PhraseBook;
+
 	const UElementDefinition* FindElement(EElement InElement) const;
 	const UEffectDefinition* FindEffect(EEffectType InEffect) const;
 	const UStatusTemplate* FindStatus(FName InTemplate) const;
@@ -105,4 +135,17 @@ public:
 
 	/** Clamps one spec against its UEffectDefinition ranges. Deliberately not called by the validators. */
 	bool ClampEffectSpec(FEffectSpec& Effect) const;
+
+	/** Lowercase, every run of punctuation or space to one space, trimmed: "Water-Shield!" -> "water shield". */
+	static FString NormalizePhrase(const FString& InPhrase);
+
+	/**
+	 * Resolves a typed phrase to the recipe it names.
+	 *
+	 * An exact normalised match wins outright, so a verbatim phrase is never overruled by a longer row that
+	 * merely shares a word with it. Otherwise the longest row whose words all appear in the input is used,
+	 * which is what makes "a water shield please" land on "water shield". A miss fails loudly and lists the
+	 * vocabulary, because a closed set that says nothing teaches the player nothing.
+	 */
+	bool ResolvePhrase(const FString& InPhrase, FAbilityRecipe& OutRecipe, FString& OutError) const;
 };

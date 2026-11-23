@@ -22,6 +22,10 @@ void UAbilityLoadoutManager::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// A fresh match starts from the authored seed again, so the first typed phrase replaces it rather
+	// than appending a fourth ability to a three-slot kit.
+	bPhraseKitStarted = false;
+
 	// The ruleset lives on the GameState, not here. Pull it before pushing anything, so the pawn is
 	// never handed an empty loadout in place of the one it seeded for itself.
 	PullRulesetFromGameState();
@@ -172,6 +176,64 @@ bool UAbilityLoadoutManager::ServerSetLoadout(const TArray<FAbilityRecipe>& Reci
 
 	const FString Message = FString::Printf(TEXT("Rules applied: %s"),
 		*FString::JoinBy(Clamped, TEXT(", "), [](const FAbilityRecipe& Recipe) { return Recipe.ToString(); }));
+	UE_LOG(LogRecipe, Log, TEXT("%s"), *Message);
+	OnLoadoutMessage.Broadcast(Message);
+	return true;
+}
+
+bool UAbilityLoadoutManager::ServerAddPhrase(const FString& Phrase, FString& OutError)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		OutError = TEXT("Only the host can choose abilities.");
+		return false;
+	}
+
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	if (!Rules)
+	{
+		OutError = TEXT("No ruleset is loaded, so a phrase cannot be resolved.");
+		LastError = OutError;
+		UE_LOG(LogRecipe, Error, TEXT("%s"), *OutError);
+		OnLoadoutMessage.Broadcast(OutError);
+		return false;
+	}
+
+	FAbilityRecipe Named;
+	if (!Rules->ResolvePhrase(Phrase, Named, OutError))
+	{
+		LastError = OutError;
+		UE_LOG(LogRecipe, Warning, TEXT("Phrase rejected: %s"), *OutError);
+		OnLoadoutMessage.Broadcast(OutError);
+		return false;
+	}
+
+	// The first phrase replaces the authored seed. Appending to it instead would put a fourth ability on
+	// a three-slot loadout, and the rejection would be about the slot count rather than about the phrase.
+	TArray<FAbilityRecipe> Kit = bPhraseKitStarted ? Loadout : TArray<FAbilityRecipe>();
+
+	// Two identical recipes would be two keys casting the same ability, which is never what was meant.
+	if (Kit.Contains(Named))
+	{
+		OutError = FString::Printf(TEXT("%s is already in your kit."), *Named.ToString());
+		LastError = OutError;
+		UE_LOG(LogRecipe, Log, TEXT("Phrase ignored: %s"), *OutError);
+		OnLoadoutMessage.Broadcast(OutError);
+		return false;
+	}
+
+	Kit.Add(Named);
+
+	// The same gate an authored loadout passes: clamp, validate, publish. A recipe that arrived from a
+	// phrase has no easier route into the match than one written by hand.
+	if (!ServerSetLoadout(Kit, OutError))
+	{
+		return false;
+	}
+
+	bPhraseKitStarted = true;
+
+	const FString Message = FString::Printf(TEXT("%s is now slot %d."), *Named.ToString(), Kit.Num());
 	UE_LOG(LogRecipe, Log, TEXT("%s"), *Message);
 	OnLoadoutMessage.Broadcast(Message);
 	return true;

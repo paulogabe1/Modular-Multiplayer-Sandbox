@@ -61,6 +61,17 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Loadout")
 	bool ServerSetLoadout(const TArray<FAbilityRecipe>& Recipes, FString& OutError);
 
+	/**
+	 * Server only: resolve a typed phrase against the ruleset's phrase book and add the recipe to this
+	 * player's kit.
+	 *
+	 * The first phrase starts a fresh kit instead of appending to the authored default, because a match
+	 * that seeds three abilities would otherwise refuse the first phrase for exceeding MaxAbilities - a
+	 * true rejection that helps nobody. Every phrase after that fills the next slot.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Loadout")
+	bool ServerAddPhrase(const FString& Phrase, FString& OutError);
+
 	/** Client entry point; routes to the server. */
 	UFUNCTION(BlueprintCallable, Category = "Loadout")
 	void RequestSetLoadout(const TArray<FAbilityRecipe>& Recipes);
@@ -94,4 +105,10 @@ protected:
 
 	UPROPERTY()
 	FString LastError;
+
+	/**
+	 * Server only, deliberately not replicated: whether this match's kit has been built by typing yet.
+	 * False means Loadout is still the authored seed, so the next phrase replaces it rather than appending.
+	 */
+	bool bPhraseKitStarted = false;
 };

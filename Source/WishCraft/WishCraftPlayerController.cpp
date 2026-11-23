@@ -11,9 +11,8 @@ namespace
 	 * One statement of one fact, shared by every remaining entry point, so the retirement of the
 	 * token loadout cannot be described three slightly different ways.
 	 */
-	const TCHAR* RetiredRuleMessage = TEXT("Abilities are built from recipes now, so a typed rule cannot "
-		"produce a loadout until the intent layer speaks the recipe vocabulary. The ability keys still "
-		"cast the current loadout.");
+	const TCHAR* RetiredRuleMessage = TEXT("Abilities are named by a phrase now: type one such as \"water "
+		"shield\" and it takes the next slot of your kit. The ability keys still cast what is in the kit.");
 }
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -153,12 +152,9 @@ bool AWishCraftPlayerController::SubmitRuleText(const FString& RuleText, FString
 		return false;
 	}
 
-	// Phase 3 retired the token loadout: a match's rules are a list of recipes now, so a typed
-	// sentence cannot produce one until the intent layer speaks the recipe vocabulary. Say so here
-	// rather than send the sentence to a service whose answer no longer describes a loadout.
-	OutError = RetiredRuleMessage;
-	UE_LOG(LogSandbox, Warning, TEXT("Rule text rejected: %s"), *OutError);
-	return false;
+	// A phrase is the whole vocabulary now. Resolve it against the ruleset's phrase book and add the
+	// recipe it names to the kit. The model plumbing below stays unreachable on purpose.
+	return ApplyPhrase(RuleText, OutError);
 
 	// Unreachable until then. Left compiling on purpose: the model plumbing is going to be repointed
 	// at recipes, not rewritten from nothing.
@@ -297,21 +293,56 @@ void AWishCraftPlayerController::RulesModel(const FString& RuleText)
 	FString Error;
 	if (!SubmitRuleText(RuleText, Error))
 	{
-		ClientMessage(Error, NAME_None, 6.f);
-		UE_LOG(LogSandbox, Warning, TEXT("Intent request rejected: %s"), *Error);
+		// No ClientMessage here: the phrase path reports through FinishRuleRequest, which already
+		// prints the message. Saying it twice put two identical lines on screen.
+		UE_LOG(LogSandbox, Warning, TEXT("Phrase request rejected: %s"), *Error);
 	}
+}
+
+bool AWishCraftPlayerController::ApplyPhrase(const FString& Phrase, FString& OutError)
+{
+	if (!HasAuthority() || !IsLocalPlayerController())
+	{
+		OutError = TEXT("Only the host can edit rules.");
+		return false;
+	}
+	if (Phrase.TrimStartAndEnd().IsEmpty() || Phrase.Len() > 256)
+	{
+		OutError = TEXT("Type a phrase of 1 to 256 characters, such as \"water shield\".");
+		return false;
+	}
+
+	UAbilityLoadoutManager* Manager = GetLoadoutManager();
+	if (!Manager)
+	{
+		OutError = TEXT("The loadout is not ready yet. Try again in a moment.");
+		FinishRuleRequest(false, OutError);
+		return false;
+	}
+
+	const bool bAdded = Manager->ServerAddPhrase(Phrase, OutError);
+	if (bAdded)
+	{
+		FinishRuleRequest(true, FString::Printf(TEXT("%s is now slot %d."),
+			*Phrase.TrimStartAndEnd(), Manager->GetSlotCount()));
+	}
+	else
+	{
+		FinishRuleRequest(false, OutError);
+	}
+	return bAdded;
 }
 
 bool AWishCraftPlayerController::ApplyRuleText(const FString& RuleText, FString& OutError)
 {
-	OutError = RetiredRuleMessage;
-	UE_LOG(LogSandbox, Warning, TEXT("Rule text rejected: %s"), *OutError);
-	return false;
+	// The typed sentence path is retired; the panel's text box now feeds the phrase book.
+	return ApplyPhrase(RuleText, OutError);
 }
 
 bool AWishCraftPlayerController::ApplyRawTokens(const TArray<FName>& Tokens, FString& OutError)
 {
-	OutError = RetiredRuleMessage;
+	OutError = TEXT("Abilities are named by a phrase now, not by a list of token names. "
+		"Send a phrase such as \"water shield\".");
 	UE_LOG(LogSandbox, Warning, TEXT("Raw ability list rejected: %s"), *OutError);
 	return false;
 }

@@ -482,6 +482,84 @@ bool FWishCraftRecipeDefaultLoadoutTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWishCraftRecipePhraseBookTest,
+	"WishCraft.Recipe.PhraseBook", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWishCraftRecipePhraseBookTest::RunTest(const FString& Parameters)
+{
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	if (!Rules)
+	{
+		AddError(TEXT("No default ruleset is configured, so its phrase book cannot be checked"));
+		return false;
+	}
+
+	// A phrase book with no rows rejects every phrase, which reads to a player as a broken text box.
+	if (Rules->PhraseBook.Num() == 0)
+	{
+		AddError(TEXT("The ruleset has no phrases authored, so nothing can be typed"));
+		return false;
+	}
+
+	// Every row has to be a recipe its own ruleset accepts and already what the clamp would produce,
+	// for the same reason the seeded default loadout has to be.
+	for (const FRecipePhrase& Row : Rules->PhraseBook)
+	{
+		TestTrue(FString::Printf(TEXT("%s names at least one phrase"), *Row.Recipe.ToString()),
+			Row.Phrases.Num() > 0);
+
+		for (const FString& Phrase : Row.Phrases)
+		{
+			TestFalse(FString::Printf(TEXT("\"%s\" normalises to something typeable"), *Phrase),
+				URulesetDataAsset::NormalizePhrase(Phrase).IsEmpty());
+		}
+
+		FAbilityRecipe Clamped = Row.Recipe;
+		for (FEffectSpec& Effect : Clamped.Effects)
+		{
+			Rules->ClampEffectSpec(Effect);
+		}
+
+		TestTrue(FString::Printf(TEXT("%s is authored within its ranges"), *Row.Recipe.ToString()),
+			Clamped == Row.Recipe);
+	}
+
+	// One phrase spelled three ways a player might actually type it. The exact match and the
+	// word-containment match have to land on the same recipe or the layer has two answers for one wish.
+	const TCHAR* Spellings[] = { TEXT("water shield"), TEXT("WATER-SHIELD!"), TEXT("water shield please") };
+
+	FAbilityRecipe First;
+	FString FirstError;
+	const bool bFirstResolved = Rules->ResolvePhrase(Spellings[0], First, FirstError);
+	TestTrue(TEXT("\"water shield\" resolves to a recipe"), bFirstResolved);
+
+	if (bFirstResolved)
+	{
+		for (const TCHAR* Spelling : Spellings)
+		{
+			FAbilityRecipe Named;
+			FString SpellingError;
+			const bool bResolved = Rules->ResolvePhrase(Spelling, Named, SpellingError);
+
+			TestTrue(FString::Printf(TEXT("\"%s\" resolves"), Spelling), bResolved);
+			if (bResolved)
+			{
+				TestTrue(FString::Printf(TEXT("\"%s\" names the same recipe as \"water shield\""), Spelling),
+					Named == First);
+			}
+		}
+	}
+
+	// A phrase that names nothing must be refused with a reason, never answered with a default recipe.
+	FAbilityRecipe Nothing;
+	FString NothingError;
+	TestFalse(TEXT("A phrase naming no authored ability does not resolve"),
+		Rules->ResolvePhrase(TEXT("banana hammock"), Nothing, NothingError));
+	TestFalse(TEXT("A refused phrase explains itself"), NothingError.IsEmpty());
+
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWishCraftRecipeAssetRejectsLightningTest,
 	"WishCraft.Recipe.AssetRejectsLightning", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
