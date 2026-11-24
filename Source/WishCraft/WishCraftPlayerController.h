@@ -9,6 +9,7 @@
 class UInputMappingContext;
 class UUserWidget;
 class UAbilityLoadoutManager;
+class USoundBase;
 class IHttpRequest;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnRuleResolution, bool, bApplied, const FString&, Message);
@@ -96,6 +97,10 @@ protected:
 	/** Widget blueprint the host uses to type rules. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rules")
 	TSubclassOf<UUserWidget> RuleWidgetClass;
+
+	/** Local confirmation tone when a rule is accepted. Empty plays nothing. */
+	UPROPERTY(EditDefaultsOnly, Category = "Rules")
+	TObjectPtr<USoundBase> ConfirmSound;
 
 	UPROPERTY()
 	TObjectPtr<UUserWidget> RuleWidget;

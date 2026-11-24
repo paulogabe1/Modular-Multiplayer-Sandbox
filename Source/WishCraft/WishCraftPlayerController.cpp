@@ -269,19 +269,11 @@ void AWishCraftPlayerController::FinishRuleRequest(bool bApplied, const FString&
 	PendingIntentRequest.Reset();
 
 	// Local confirmation tone. SubmitRuleText is authority-only, so the machine that reaches here is
-	// the host's own, and a rule panel is that host's screen rather than a world event - hence 2D.
-	if (bApplied)
+	// the host's own, and a rule panel is that host's screen rather than a world event - hence 2D. Which
+	// tone it is, is authored on the controller Blueprint.
+	if (bApplied && ConfirmSound)
 	{
-		static TWeakObjectPtr<USoundBase> CachedConfirmSound;
-		if (!CachedConfirmSound.IsValid())
-		{
-			CachedConfirmSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Sandbox/Audio/SFX_UI_Confirm.SFX_UI_Confirm"));
-		}
-
-		if (USoundBase* ConfirmSound = CachedConfirmSound.Get())
-		{
-			UGameplayStatics::PlaySound2D(this, ConfirmSound);
-		}
+		UGameplayStatics::PlaySound2D(this, ConfirmSound);
 	}
 	UE_LOG(LogSandbox, Log, TEXT("Intent request finished (%s): %s"), bApplied ? TEXT("applied") : TEXT("unchanged"), *Message);
 	OnRuleResolution.Broadcast(bApplied, Message);
@@ -394,12 +386,10 @@ void AWishCraftPlayerController::SetRuleWidgetVisible(bool bVisible)
 			UClass* WidgetClass = RuleWidgetClass ? RuleWidgetClass.Get() : nullptr;
 			if (!WidgetClass)
 			{
-				WidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/Sandbox/UI/WBP_RuleInput.WBP_RuleInput_C"));
-			}
-
-			if (!WidgetClass)
-			{
-				UE_LOG(LogSandbox, Warning, TEXT("Rule widget class not found (expected /Game/Sandbox/UI/WBP_RuleInput)"));
+				// Authored on the controller Blueprint. A path here would be a second source of truth for a
+				// class the CDO already carries, and the two can disagree without either looking wrong.
+				UE_LOG(LogSandbox, Warning, TEXT("No rule widget class is set on %s (Rules > Rule Widget Class)."),
+					*GetClass()->GetName());
 				return;
 			}
 

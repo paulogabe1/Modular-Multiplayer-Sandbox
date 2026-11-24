@@ -16,20 +16,14 @@ class UWorld;
 /** Shape resolution. Server only: overlap queries here decide who takes damage. */
 namespace RecipeShape
 {
-	/** Radius of an Orb, in centimetres. */
-	extern const float OrbRadius;
-
-	/** Reach of a Cone from its origin, in centimetres. */
-	extern const float ConeRange;
-
-	/** Half-angle of a Cone, in degrees: the cone is this wide either side of the direction it faces. */
-	extern const float ConeHalfAngleDegrees;
-
 	/**
-	 * Fills OutTargets for Shape. Single takes DirectHit and nothing else. Orb takes every pawn within
-	 * OrbRadius of Origin. Cone takes DirectHit plus every pawn within ConeRange of Origin and within
-	 * ConeHalfAngleDegrees of Direction. Wall is not implemented yet and logs a warning rather than
-	 * pretending to hit something.
+	 * Fills OutTargets for Shape. Single takes DirectHit and nothing else. Orb takes every pawn within the
+	 * configured Orb Radius of Origin. Cone takes DirectHit plus every pawn within the configured Cone Range
+	 * of Origin and within the configured Cone Half Angle of Direction. Wall is not implemented yet and logs
+	 * a warning rather than pretending to hit something.
+	 *
+	 * Every size used here comes from Project Settings > Game > WishCraft Recipes > Delivery: how far a shape
+	 * reaches is balance, and balance should not need a rebuild.
 	 *
 	 * Ignored is normally the caster, so a recipe cannot hit the pawn that cast it. A delivery that wants the
 	 * caster in the selection passes nullptr and adds the caster itself.

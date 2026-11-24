@@ -44,10 +44,6 @@ namespace
 
 namespace RecipeShape
 {
-	const float OrbRadius = 250.f;
-	const float ConeRange = 500.f;
-	const float ConeHalfAngleDegrees = 45.f;
-
 	void GatherTargets(UWorld* World, EShape Shape, const FVector& Origin, const FVector& Direction,
 		AActor* DirectHit, const AActor* Ignored, TArray<AActor*>& OutTargets)
 	{
@@ -76,9 +72,10 @@ namespace RecipeShape
 
 			TArray<FOverlapResult> Overlaps;
 			FCollisionQueryParams Params(SCENE_QUERY_STAT(RecipeOrb), false, Ignored);
+			const URecipeSettings& Settings = URecipeSettings::Get();
 
 			if (World->OverlapMultiByChannel(Overlaps, Origin, FQuat::Identity, ECC_Pawn,
-				FCollisionShape::MakeSphere(OrbRadius), Params))
+				FCollisionShape::MakeSphere(Settings.OrbRadius), Params))
 			{
 				for (const FOverlapResult& Result : Overlaps)
 				{
@@ -102,14 +99,15 @@ namespace RecipeShape
 
 			TArray<FOverlapResult> Overlaps;
 			FCollisionQueryParams Params(SCENE_QUERY_STAT(RecipeCone), false, Ignored);
+			const URecipeSettings& Settings = URecipeSettings::Get();
 
 			if (World->OverlapMultiByChannel(Overlaps, Origin, FQuat::Identity, ECC_Pawn,
-				FCollisionShape::MakeSphere(ConeRange), Params))
+				FCollisionShape::MakeSphere(Settings.ConeRange), Params))
 			{
 				// A sphere overlap is the broad phase; the narrow phase is the angle, so the result is the
 				// wedge in front rather than everything on every side.
 				const FVector Axis = Direction.GetSafeNormal();
-				const float MinDot = FMath::Cos(FMath::DegreesToRadians(ConeHalfAngleDegrees));
+				const float MinDot = FMath::Cos(FMath::DegreesToRadians(Settings.ConeHalfAngleDegrees));
 
 				for (const FOverlapResult& Result : Overlaps)
 				{
@@ -204,10 +202,14 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 		return false;
 	}
 
+	// Reach, spawn offset and speed are project settings, not constants: they are feel and balance, and
+	// neither should need a rebuild.
+	const URecipeSettings& Settings = URecipeSettings::Get();
+
 	// Spawned from the character, not the camera: while the shared framing camera owns the view its eye
 	// point sits in mid-air between the two players, so the shot would start from there.
 	FVector SpawnOrigin = Caster->GetActorLocation();
-	SpawnOrigin.Z += Caster->GetSimpleCollisionHalfHeight() * 0.6f;
+	SpawnOrigin.Z += Caster->GetSimpleCollisionHalfHeight() * Settings.AimHeightFraction;
 
 	FRotator AimRotation = Caster->GetActorRotation();
 	if (const APawn* CasterPawn = Cast<APawn>(Caster))
@@ -228,14 +230,14 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 			if (const APawn* Target = FindOtherPlayerPawn(CasterPawn))
 			{
 				const FVector AimPoint = Target->GetActorLocation() +
-					FVector(0.f, 0.f, Target->GetSimpleCollisionHalfHeight() * 0.6f);
+					FVector(0.f, 0.f, Target->GetSimpleCollisionHalfHeight() * Settings.AimHeightFraction);
 				AimRotation = (AimPoint - SpawnOrigin).Rotation();
 			}
 		}
 	}
 
 	// Ahead of the origin rather than at it, so it cannot overlap its own caster on the first tick.
-	const FVector SpawnLocation = SpawnOrigin + AimRotation.Vector() * 80.f;
+	const FVector SpawnLocation = SpawnOrigin + AimRotation.Vector() * Settings.ProjectileSpawnOffset;
 
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.Owner = Caster;
@@ -256,7 +258,7 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 	// The recipe is server state: the impact resolves on the server, and the cosmetic half replicates
 	// through the base class's multicast.
 	Projectile->SetRecipe(Recipe, const_cast<URulesetDataAsset*>(Rules));
-	Projectile->LaunchProjectile(Caster->GetInstigatorController(), URecipeSettings::GetProjectileSpeed(), 0.f);
+	Projectile->LaunchProjectile(Caster->GetInstigatorController(), FMath::Max(0.f, Settings.ProjectileSpeed), 0.f);
 
 	return true;
 }

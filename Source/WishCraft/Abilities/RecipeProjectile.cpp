@@ -9,6 +9,10 @@ void ARecipeProjectile::SetRecipe(const FAbilityRecipe& InRecipe, URulesetDataAs
 {
 	Recipe = InRecipe;
 	Rules = InRules;
+
+	// Which look this shot wears is a property of the recipe. Setting it here replicates the delivery id,
+	// so every machine resolves the same cosmetic row and no asset reference is ever sent over the wire.
+	SetDelivery(Recipe.Delivery);
 }
 
 void ARecipeProjectile::Explode(AActor* DirectHitActor)

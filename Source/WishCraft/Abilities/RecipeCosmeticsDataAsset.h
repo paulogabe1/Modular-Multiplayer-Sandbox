@@ -5,14 +5,116 @@
 // combination - four deliveries across three elements would otherwise be twelve systems doing the same
 // job. The systems live here rather than on the ruleset because this is the VFX side of authoring: the
 // ruleset decides what is legal, this decides what it looks like.
+//
+// Everything a delivered recipe looks like is a field on a row here. Nothing about a projectile's body,
+// trail, impact, sound or shake is named in code, so repointing a delivery at different art is a details
+// panel edit rather than a rebuild.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Templates/SubclassOf.h"
 #include "Abilities/RecipeTypes.h"
 #include "RecipeCosmeticsDataAsset.generated.h"
 
+class UCameraShakeBase;
+class UMaterialInterface;
 class UNiagaraSystem;
+class USoundBase;
+class UStaticMesh;
+
+struct FResolvedDeliveryCosmetics;
+
+/**
+ * What a delivery looks like in flight and where it lands: the body, the trail, the light it casts and
+ * the hit reaction. Every reference is soft, so pointing a delivery at an asset costs nothing until
+ * something is actually cast.
+ */
+USTRUCT(BlueprintType)
+struct FDeliveryCosmetics
+{
+	GENERATED_BODY()
+
+	/** Mesh the projectile is drawn with. Empty draws nothing at all. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body")
+	TSoftObjectPtr<UStaticMesh> BodyMesh;
+
+	/** Material for slot 0 of the body. Empty keeps the mesh's own material. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body")
+	TSoftObjectPtr<UMaterialInterface> BodyMaterial;
+
+	/** Uniform scale of the body mesh, so one sphere can be a marble or a boulder. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Body")
+	float BodyScale = 1.f;
+
+	/** World-space trail streaming behind the flight. Empty plays no trail. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trail")
+	TSoftObjectPtr<UNiagaraSystem> TrailEffect;
+
+	/** Colour the flight lights the arena with. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trail")
+	FLinearColor GlowColor = FLinearColor::White;
+
+	/** Zero leaves the room unlit, which is the right default for a delivery that does not glow. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trail")
+	float GlowIntensity = 0.f;
+
+	/** How far the glow reaches, in centimetres. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trail")
+	float GlowRadius = 0.f;
+
+	/** Spawned where the delivery lands. Empty plays nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
+	TSoftObjectPtr<UNiagaraSystem> ImpactEffect;
+
+	/** Played where the delivery lands. Empty plays nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
+	TSoftObjectPtr<USoundBase> ImpactSound;
+
+	/** Camera shake the local players feel on impact. Empty shakes nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
+	TSoftClassPtr<UCameraShakeBase> ImpactShake;
+
+	/** Loads every soft reference here and copies the result into Out. An empty field resolves to null. */
+	void Resolve(FResolvedDeliveryCosmetics& Out) const;
+};
+
+/** A row after its soft references have been loaded. Runtime only: nothing authors this. */
+USTRUCT()
+struct FResolvedDeliveryCosmetics
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> BodyMesh = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> BodyMaterial = nullptr;
+
+	UPROPERTY(Transient)
+	float BodyScale = 1.f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraSystem> TrailEffect = nullptr;
+
+	UPROPERTY(Transient)
+	FLinearColor GlowColor = FLinearColor::White;
+
+	UPROPERTY(Transient)
+	float GlowIntensity = 0.f;
+
+	UPROPERTY(Transient)
+	float GlowRadius = 0.f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraSystem> ImpactEffect = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> ImpactSound = nullptr;
+
+	UPROPERTY(Transient)
+	TSubclassOf<UCameraShakeBase> ImpactShake;
+};
 
 UCLASS(BlueprintType)
 class URecipeCosmeticsDataAsset : public UPrimaryDataAsset
@@ -28,6 +130,14 @@ public:
 	TMap<EDelivery, TObjectPtr<UNiagaraSystem>> DeliveryEffects;
 
 	/**
+	 * The body, trail and impact each delivery uses. An absent row is loud in the log and invisible on
+	 * screen: a delivery that flies with no body reads as a bug, so the absence is reported rather than
+	 * papered over with another delivery's art.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	TMap<EDelivery, FDeliveryCosmetics> DeliveryBodies;
+
+	/**
 	 * Used when the recipe's element has no ruleset row, so a misconfigured element is visible rather than
 	 * invisible. An element that names no colour at all is the one failure a player would blame on the game.
 	 */
@@ -40,4 +150,7 @@ public:
 
 	/** Null when this delivery has no row. */
 	UNiagaraSystem* FindEffect(EDelivery Delivery) const;
+
+	/** Null when this delivery has no body row. */
+	const FDeliveryCosmetics* FindBody(EDelivery Delivery) const;
 };

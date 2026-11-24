@@ -77,45 +77,9 @@ AWishCraftCharacter::AWishCraftCharacter()
 	StatusEffects = CreateDefaultSubobject<UStatusEffectComponent>(TEXT("StatusEffects"));
 	RecipeAbility = CreateDefaultSubobject<URecipeAbilityComponent>(TEXT("RecipeAbility"));
 
-	// Cosmetic feedback. Resolved here rather than on first use, so a wrong path is a startup warning
-	// instead of a silent no-op at the exact moment a player is hit.
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> HitVfxFinder(TEXT("/Game/Sandbox/VFX/NS_Hit_Flash.NS_Hit_Flash"));
-	if (HitVfxFinder.Succeeded())
-	{
-		HitEffect = HitVfxFinder.Object;
-	}
-
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> DeathVfxFinder(TEXT("/Game/Sandbox/VFX/NS_Death_Dissolve.NS_Death_Dissolve"));
-	if (DeathVfxFinder.Succeeded())
-	{
-		DeathEffect = DeathVfxFinder.Object;
-	}
-
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> SpawnVfxFinder(TEXT("/Game/Sandbox/VFX/NS_Spawn_In.NS_Spawn_In"));
-	if (SpawnVfxFinder.Succeeded())
-	{
-		SpawnEffect = SpawnVfxFinder.Object;
-	}
-
-	static ConstructorHelpers::FObjectFinder<USoundBase> HitAudioFinder(TEXT("/Game/Sandbox/Audio/SFX_Combat_Hit.SFX_Combat_Hit"));
-	if (HitAudioFinder.Succeeded())
-	{
-		HitSound = HitAudioFinder.Object;
-	}
-
-	static ConstructorHelpers::FObjectFinder<USoundBase> DeathAudioFinder(TEXT("/Game/Sandbox/Audio/SFX_Combat_Death.SFX_Combat_Death"));
-	if (DeathAudioFinder.Succeeded())
-	{
-		DeathSound = DeathAudioFinder.Object;
-	}
-
-	// The reappearance shimmer doubles as the spawn-in stinger: an upward pitch sweep reads as
-	// materialising, which is exactly the moment the respawn timer ends.
-	static ConstructorHelpers::FObjectFinder<USoundBase> SpawnAudioFinder(TEXT("/Game/Sandbox/Audio/SFX_Ability_InvisibilityOff.SFX_Ability_InvisibilityOff"));
-	if (SpawnAudioFinder.Succeeded())
-	{
-		SpawnSound = SpawnAudioFinder.Object;
-	}
+	// Cosmetic feedback is authored on the character Blueprint, in the Feedback category: hit effect and
+	// sound, death effect and sound, spawn effect and sound, and the impact shake. Nothing here names an
+	// asset, so a hit reaction is retargeted in the details panel rather than in a rebuild.
 
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
@@ -655,19 +619,13 @@ void AWishCraftCharacter::PlayTokenAudio(FName Token, bool bStarting)
 }
 
 /**
- * A fireball impact should be felt, not only seen. Only local controllers are shaken: a remote
- * client's view is its own business, and it plays its own copy of this from its own OnRep.
+ * A hit should be felt, not only seen. Only local controllers are shaken: a remote client's view is its
+ * own business, and it plays its own copy of this from its own OnRep. Which shake it is belongs to the
+ * pawn, which is why the class is passed in rather than named here.
  */
-static void PlayImpactCameraShake(UWorld* World, float Scale)
+static void PlayImpactCameraShake(UWorld* World, UClass* ShakeClass, float Scale)
 {
-	static TWeakObjectPtr<UClass> CachedShakeClass;
-	if (!CachedShakeClass.IsValid())
-	{
-		CachedShakeClass = LoadClass<UCameraShakeBase>(nullptr, TEXT("/Game/Sandbox/VFX/CS_Impact.CS_Impact_C"));
-	}
-
-	UClass* ShakeClass = CachedShakeClass.Get();
-	if (!World || !ShakeClass)
+	if (!World || !ShakeClass || Scale <= 0.f)
 	{
 		return;
 	}
@@ -710,7 +668,7 @@ void AWishCraftCharacter::HandleHealthChanged(float NewHealth, float MaxHealth)
 		UGameplayStatics::PlaySoundAtLocation(this, HitSound, GetActorLocation());
 	}
 
-	PlayImpactCameraShake(GetWorld(), 0.6f);
+	PlayImpactCameraShake(GetWorld(), ImpactShakeClass.Get(), HitShakeScale);
 
 	UE_LOG(LogSandbox, Log, TEXT("Damage feedback for %s (%.0f/%.0f, %s)"),
 		*GetNameSafe(this), NewHealth, MaxHealth, HasAuthority() ? TEXT("server") : TEXT("client"));

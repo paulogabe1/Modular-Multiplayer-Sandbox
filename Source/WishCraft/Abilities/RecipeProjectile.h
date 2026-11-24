@@ -1,8 +1,9 @@
-// The fireball, driven by a recipe instead of a fixed damage number.
+// A recipe in flight, driven by a recipe instead of a fixed damage number.
 //
-// Subclasses AAbilityProjectile so the flight, collision, trail, glow, impact system, impact sound and
-// camera shake are the ones that already ship. Only the impact is replaced: it resolves the recipe's shape
-// and hands every target to the effect runner.
+// Subclasses AAbilityProjectile so the flight, collision and hit already work, and wears whatever its
+// delivery's cosmetic row says: the look is data, not a subclass. Only the impact is replaced, because the
+// impact is the part that is gameplay: it resolves the recipe's shape and hands every target to the effect
+// runner.
 #pragma once
 
 #include "CoreMinimal.h"

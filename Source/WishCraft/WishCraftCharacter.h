@@ -22,6 +22,7 @@ class AWishCraftGameState;
 class UAudioComponent;
 class USoundBase;
 class UNiagaraSystem;
+class UCameraShakeBase;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
 
@@ -183,6 +184,14 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
 	TObjectPtr<USoundBase> SpawnSound;
+
+	/** Shake the local players feel when this character is hit. Empty shakes nobody. */
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
+	TSubclassOf<UCameraShakeBase> ImpactShakeClass;
+
+	/** How hard that shake is felt. Zero shakes nobody. */
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
+	float HitShakeScale = 0.6f;
 
 	/** Looping audio for tokens that define a SustainSound, keyed by token so it can be stopped. */
 	UPROPERTY(Transient)
