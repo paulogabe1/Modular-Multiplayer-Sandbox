@@ -10,6 +10,37 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "RecipeSettings.h"
+#include "SharedCameraManager.h"
+
+namespace
+{
+	/** The framing camera, when it owns this caster's view. Same helper as Ability_Fireball.cpp. */
+	ASharedCameraManager* GetActiveSharedCamera(const APawn* Caster)
+	{
+		const APlayerController* PlayerController = Caster ? Cast<APlayerController>(Caster->GetController()) : nullptr;
+		return PlayerController ? Cast<ASharedCameraManager>(PlayerController->GetViewTarget()) : nullptr;
+	}
+
+	/** The other player pawn in the match - what a shared-camera shot should lock onto. */
+	APawn* FindOtherPlayerPawn(const APawn* Caster)
+	{
+		if (!Caster || !Caster->GetWorld())
+		{
+			return nullptr;
+		}
+
+		for (FConstPlayerControllerIterator It = Caster->GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			const APlayerController* Other = It->Get();
+			if (Other && Other->GetPawn() && Other->GetPawn() != Caster)
+			{
+				return Other->GetPawn();
+			}
+		}
+
+		return nullptr;
+	}
+}
 
 namespace RecipeShape
 {
@@ -173,12 +204,38 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 		return false;
 	}
 
-	// Spawned ahead of the eyes rather than at them, so it cannot overlap its own caster on the first tick.
-	FVector EyeLocation = Caster->GetActorLocation();
-	FRotator EyeRotation = Caster->GetActorRotation();
-	Caster->GetActorEyesViewPoint(EyeLocation, EyeRotation);
+	// Spawned from the character, not the camera: while the shared framing camera owns the view its eye
+	// point sits in mid-air between the two players, so the shot would start from there.
+	FVector SpawnOrigin = Caster->GetActorLocation();
+	SpawnOrigin.Z += Caster->GetSimpleCollisionHalfHeight() * 0.6f;
 
-	const FVector SpawnLocation = EyeLocation + EyeRotation.Vector() * 60.f;
+	FRotator AimRotation = Caster->GetActorRotation();
+	if (const APawn* CasterPawn = Cast<APawn>(Caster))
+	{
+		if (AController* Controller = CasterPawn->GetController())
+		{
+			FVector ViewLocation;
+			FRotator ViewRotation;
+			Controller->GetPlayerViewPoint(ViewLocation, ViewRotation);
+			AimRotation = ViewRotation;
+		}
+
+		// The framing camera is aimed at the midpoint of both players and mouse look is ignored while it
+		// owns the view, so a view-relative shot flies straight between them. Lock onto the other player
+		// instead - the same rule the token-era fireball already applies.
+		if (GetActiveSharedCamera(CasterPawn))
+		{
+			if (const APawn* Target = FindOtherPlayerPawn(CasterPawn))
+			{
+				const FVector AimPoint = Target->GetActorLocation() +
+					FVector(0.f, 0.f, Target->GetSimpleCollisionHalfHeight() * 0.6f);
+				AimRotation = (AimPoint - SpawnOrigin).Rotation();
+			}
+		}
+	}
+
+	// Ahead of the origin rather than at it, so it cannot overlap its own caster on the first tick.
+	const FVector SpawnLocation = SpawnOrigin + AimRotation.Vector() * 80.f;
 
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.Owner = Caster;
@@ -189,7 +246,7 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 	// a class on, and which actor flies is a delivery detail rather than part of the ability's identity.
 	UClass* ProjectileClass = URecipeSettings::GetProjectileClass();
 
-	ARecipeProjectile* Projectile = World->SpawnActor<ARecipeProjectile>(ProjectileClass, SpawnLocation, EyeRotation, SpawnParams);
+	ARecipeProjectile* Projectile = World->SpawnActor<ARecipeProjectile>(ProjectileClass, SpawnLocation, AimRotation, SpawnParams);
 	if (!Projectile)
 	{
 		UE_LOG(LogRecipe, Error, TEXT("Failed to spawn the projectile for %s."), *Recipe.ToString());
