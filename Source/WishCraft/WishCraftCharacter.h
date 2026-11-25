@@ -193,6 +193,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
 	float HitShakeScale = 0.6f;
 
+	/**
+	 * The absorb aura, created on demand and retired when the last pool drains. Held here rather than
+	 * spawned per cast because a shield outlives the cast and has to survive its own effect ending.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> ShieldAura;
+
 	/** Looping audio for tokens that define a SustainSound, keyed by token so it can be stopped. */
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UAudioComponent>> TokenAudio;
@@ -202,6 +209,15 @@ protected:
 	 * refill and for the first replicated value, and neither should spawn an impact effect.
 	 */
 	float LastKnownHealth = -1.f;
+
+	/** Keeps the shield aura in step with the absorb pools. Absorb is replicated state, not an event. */
+	void UpdateShieldAura();
+
+	/**
+	 * Runs the shield-aura check. The pools are replicated but fire no notification when they drain, and
+	 * a shield that ends by being used up is exactly the case nothing broadcasts, so it is polled.
+	 */
+	virtual void Tick(float DeltaSeconds) override;
 
 	/** Binds the death broadcast on the server */
 	virtual void BeginPlay() override;

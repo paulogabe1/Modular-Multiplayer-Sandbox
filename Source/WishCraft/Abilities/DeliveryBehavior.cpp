@@ -14,15 +14,19 @@
 
 namespace
 {
-	/** The framing camera, when it owns this caster's view. Same helper as Ability_Fireball.cpp. */
-	ASharedCameraManager* GetActiveSharedCamera(const APawn* Caster)
+	/**
+	 * The framing camera, when it owns this caster's view. Named apart from Ability_Fireball.cpp's copy of
+	 * the same helper on purpose: a unity build merges every anonymous namespace in a blob into one, so two
+	 * identically named file-local helpers land in the same scope and the module stops compiling.
+	 */
+	ASharedCameraManager* GetSharedCameraForDelivery(const APawn* Caster)
 	{
 		const APlayerController* PlayerController = Caster ? Cast<APlayerController>(Caster->GetController()) : nullptr;
 		return PlayerController ? Cast<ASharedCameraManager>(PlayerController->GetViewTarget()) : nullptr;
 	}
 
 	/** The other player pawn in the match - what a shared-camera shot should lock onto. */
-	APawn* FindOtherPlayerPawn(const APawn* Caster)
+	APawn* FindOtherPawnForDelivery(const APawn* Caster)
 	{
 		if (!Caster || !Caster->GetWorld())
 		{
@@ -225,9 +229,9 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 		// The framing camera is aimed at the midpoint of both players and mouse look is ignored while it
 		// owns the view, so a view-relative shot flies straight between them. Lock onto the other player
 		// instead - the same rule the token-era fireball already applies.
-		if (GetActiveSharedCamera(CasterPawn))
+		if (GetSharedCameraForDelivery(CasterPawn))
 		{
-			if (const APawn* Target = FindOtherPlayerPawn(CasterPawn))
+			if (const APawn* Target = FindOtherPawnForDelivery(CasterPawn))
 			{
 				const FVector AimPoint = Target->GetActorLocation() +
 					FVector(0.f, 0.f, Target->GetSimpleCollisionHalfHeight() * Settings.AimHeightFraction);

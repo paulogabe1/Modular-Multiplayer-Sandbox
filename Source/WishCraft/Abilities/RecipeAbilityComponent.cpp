@@ -181,16 +181,16 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 				? Element->ColorParameter
 				: Cosmetics->FallbackColorParameter;
 
-			// A projectile leaves the hand; everything else happens on the body.
-			const FVector Origin = Owner->GetActorLocation();
-			const FVector Offset = Recipe.Delivery == EDelivery::Projectile
-				? Owner->GetActorForwardVector() * 60.f + FVector(0.f, 0.f, 40.f)
-				: FVector(0.f, 0.f, 90.f);
+				// A projectile leaves the hand; everything else happens on the body.
+				const FVector Origin = Owner->GetActorLocation();
+				const FVector Offset = Recipe.Delivery == EDelivery::Projectile
+					? Owner->GetActorForwardVector() * 60.f + FVector(0.f, 0.f, 40.f)
+					: FVector(0.f, 0.f, 90.f);
 
-			MulticastPlayCastEffect(Recipe.Delivery, Colour, ColorParameter, Origin + Offset,
-				Owner->GetActorRotation());
+				MulticastPlayCastEffect(Recipe.Delivery, Recipe.Shape, Colour, ColorParameter,
+					Origin + Offset, Owner->GetActorRotation());
+				}
 		}
-	}
 
 	const float Cooldown = FMath::Max(0.f, Recipe.Cooldown);
 	if (Cooldown > 0.f)
@@ -201,27 +201,45 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 	return true;
 }
 
-void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery Delivery, FLinearColor ElementColor,
-	FName ColorParameter, FVector Location, FRotator Rotation)
+void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery Delivery, EShape Shape,
+	FLinearColor ElementColor, FName ColorParameter, FVector Location, FRotator Rotation)
 {
 	const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics();
-	if (!Cosmetics)
-	{
-		return;
-	}
-
-	UNiagaraSystem* Effect = Cosmetics->FindEffect(Delivery);
 	UWorld* World = GetWorld();
-	if (!Effect || !World)
+	if (!Cosmetics || !World)
 	{
 		return;
 	}
 
-	UNiagaraComponent* Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, Effect, Location, Rotation,
-		FVector(1.f), /*bAutoDestroy*/ true);
-	if (Spawned)
+	if (UNiagaraSystem* Effect = Cosmetics->FindEffect(Delivery))
 	{
-		// The one line the whole design turns on: the system is shared, the colour is the element's.
-		Spawned->SetVariableLinearColor(ColorParameter, ElementColor);
+		UNiagaraComponent* Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, Effect, Location, Rotation,
+			FVector(1.f), /*bAutoDestroy*/ true);
+		if (Spawned)
+		{
+			// The one line the whole design turns on: the system is shared, the colour is the element's.
+			Spawned->SetVariableLinearColor(ColorParameter, ElementColor);
+		}
+	}
+
+	// An Orb is a radius, and a radius nobody can see is a number in a data asset. The ring is drawn flat on
+	// the ground at the caster's feet and holds for less than a second, so it reads as a measurement of what
+	// just happened rather than as scenery.
+	if (Shape == EShape::Orb && Cosmetics->ShapeRadiusEffect)
+	{
+		FVector Ground = Location;
+		if (const AActor* Owner = GetOwner())
+		{
+			Ground = Owner->GetActorLocation();
+			Ground.Z -= Owner->GetSimpleCollisionHalfHeight();
+		}
+
+		UNiagaraComponent* Ring = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World,
+			Cosmetics->ShapeRadiusEffect, Ground, FRotator::ZeroRotator, FVector(1.f), /*bAutoDestroy*/ true);
+		if (Ring)
+		{
+			Ring->SetVariableFloat(Cosmetics->ShapeRadiusParameter, URecipeSettings::Get().OrbRadius);
+			Ring->SetVariableLinearColor(Cosmetics->ShapeRadiusColorParameter, ElementColor);
+		}
 	}
 }

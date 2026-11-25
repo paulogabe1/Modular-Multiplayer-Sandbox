@@ -24,6 +24,8 @@
 #include "Abilities/AbilityTokenTable.h"
 #include "Abilities/RecipeAbilityComponent.h"
 #include "Abilities/StatusEffectComponent.h"
+#include "Abilities/RecipeCosmeticsDataAsset.h"
+#include "RecipeSettings.h"
 #include "InputCoreTypes.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -639,6 +641,54 @@ static void PlayImpactCameraShake(UWorld* World, UClass* ShakeClass, float Scale
 				PlayerController->ClientStartCameraShake(ShakeClass, Scale);
 			}
 		}
+	}
+}
+
+void AWishCraftCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	UpdateShieldAura();
+}
+
+void AWishCraftCharacter::UpdateShieldAura()
+{
+	const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics();
+	UNiagaraSystem* AuraSystem = Cosmetics ? Cosmetics->ShieldEffect : nullptr;
+	if (!Cosmetics || !AuraSystem || !StatusEffects)
+	{
+		return;
+	}
+
+	// The pools are replicated state with no change notification, so the aura asks them rather than the
+	// pools telling the aura: that is what keeps UStatusEffectComponent free of cosmetic dependencies.
+	const bool bShielded = StatusEffects->GetAbsorbRemaining() > 0.f;
+
+	if (bShielded && !ShieldAura)
+	{
+		// Never auto-destroyed: this one component is worn for the whole match and switched on and off,
+		// because a shield can be cast again a second after the last one drained.
+		ShieldAura = UNiagaraFunctionLibrary::SpawnSystemAttached(AuraSystem, GetRootComponent(), NAME_None,
+			FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, /*bAutoDestroy*/ false);
+
+		if (ShieldAura)
+		{
+			ShieldAura->SetVariableLinearColor(Cosmetics->ShieldColorParameter, Cosmetics->ShieldColor);
+		}
+	}
+
+	if (!ShieldAura)
+	{
+		return;
+	}
+
+	if (bShielded && !ShieldAura->IsActive())
+	{
+		ShieldAura->Activate();
+	}
+	else if (!bShielded && ShieldAura->IsActive())
+	{
+		ShieldAura->Deactivate();
 	}
 }
 

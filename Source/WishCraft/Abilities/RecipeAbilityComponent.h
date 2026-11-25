@@ -55,13 +55,15 @@ public:
 
 	/**
 	 * Plays the delivery's shared cast effect on every machine, recoloured by the recipe's element.
+	 * Also draws the shape's radius for shapes that have one, which is the only place a player can
+	 * learn how far an Orb reaches.
 	 *
 	 * Cosmetic only, and deliberately Unreliable: the server has already decided the outcome by the time
 	 * this runs, so a dropped effect costs a visual and never a rule.
 	 */
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastPlayCastEffect(EDelivery Delivery, FLinearColor ElementColor, FName ColorParameter,
-		FVector Location, FRotator Rotation);
+	void MulticastPlayCastEffect(EDelivery Delivery, EShape Shape, FLinearColor ElementColor,
+		FName ColorParameter, FVector Location, FRotator Rotation);
 
 protected:
 	virtual void BeginPlay() override;

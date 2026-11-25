@@ -148,6 +148,36 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
 	FName FallbackColorParameter = TEXT("ElementColor");
 
+	/**
+	 * Drawn once per cast for a shape that has a radius, so the area an Orb really covers is visible
+	 * instead of implied. Sized from RecipeSettings, not from the system's own scale.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	TObjectPtr<UNiagaraSystem> ShapeRadiusEffect;
+
+	/** Float user parameter on ShapeRadiusEffect that receives the radius, in centimetres. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	FName ShapeRadiusParameter = TEXT("User.Radius");
+
+	/** Linear-colour user parameter on ShapeRadiusEffect that receives the element's colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	FName ShapeRadiusColorParameter = TEXT("User.Color");
+
+	/**
+	 * Worn by a pawn for as long as it still has absorb left. Not tinted by the element on purpose: a
+	 * shield outlives the cast that made it, and its element is not state anything records.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	TObjectPtr<UNiagaraSystem> ShieldEffect;
+
+	/** Tint for ShieldEffect. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	FLinearColor ShieldColor = FLinearColor(0.55f, 0.85f, 1.f, 1.f);
+
+	/** Linear-colour user parameter on ShieldEffect that receives ShieldColor. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	FName ShieldColorParameter = TEXT("User.Color");
+
 	/** Null when this delivery has no row. */
 	UNiagaraSystem* FindEffect(EDelivery Delivery) const;
 
