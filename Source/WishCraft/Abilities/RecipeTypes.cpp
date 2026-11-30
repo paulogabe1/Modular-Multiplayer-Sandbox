@@ -1,5 +1,9 @@
 #include "Abilities/RecipeTypes.h"
 
+#include "Core/RecipeSettings.h"
+#include "Data/RulesetDataAsset.h"
+#include "Delivery/DeliveryBehavior.h"
+
 DEFINE_LOG_CATEGORY(LogRecipe);
 
 namespace
@@ -13,6 +17,29 @@ namespace
 		}
 
 		return A.Template.LexicalLess(B.Template);
+	}
+
+	/**
+	 * One category's label array: an entry per enum value, left empty where Reachable says the value is out
+	 * of reach. Sized from the reflected enum, so appending a value needs no change here.
+	 */
+	template <typename TEnum>
+	void BuildLabels(TArray<FString>& Out, TFunctionRef<FString(TEnum)> Name, TFunctionRef<bool(TEnum)> Reachable)
+	{
+		const UEnum* Meta = StaticEnum<TEnum>();
+		const int32 Count = Meta ? Meta->NumEnums() - 1 : 0;
+
+		Out.Reset();
+		Out.SetNum(FMath::Max(Count, 0));
+
+		for (int32 Index = 0; Index < Out.Num(); ++Index)
+		{
+			const TEnum Value = static_cast<TEnum>(Index);
+			if (Reachable(Value))
+			{
+				Out[Index] = RecipeText::WireLabel(Name(Value));
+			}
+		}
 	}
 }
 
@@ -65,6 +92,52 @@ FString RecipeText::EffectType(EEffectType Value)
 	case EEffectType::Visibility:  return TEXT("Visibility");
 	default:                       return TEXT("Unknown effect");
 	}
+}
+
+FString RecipeText::WireLabel(const FString& InText)
+{
+	FString Out;
+	Out.Reserve(InText.Len() + 4);
+
+	bool bInGap = false;
+	for (const TCHAR Character : InText)
+	{
+		if (FChar::IsAlnum(Character))
+		{
+			Out.AppendChar(FChar::ToUpper(Character));
+			bInGap = false;
+		}
+		else if (!bInGap && !Out.IsEmpty())
+		{
+			// One underscore per run of separators, and never a leading one: "Speed Change" -> SPEED_CHANGE.
+			Out.AppendChar(TEXT('_'));
+			bInGap = true;
+		}
+	}
+
+	return Out;
+}
+
+void RecipeText::BuildWireLabels(TArray<FString>& OutElements, TArray<FString>& OutDeliveries,
+	TArray<FString>& OutShapes, TArray<FString>& OutEffects)
+{
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+
+	// None is expressible whatever the ruleset holds: an elementless recipe is a real recipe, not a gap.
+	BuildLabels<EElement>(OutElements, &RecipeText::Element, [Rules](EElement Value)
+	{
+		return Value == EElement::None || !Rules || Rules->FindElement(Value) != nullptr;
+	});
+
+	// Deliveries and shapes are asked of the switches that run them, never of the ruleset: the ruleset
+	// authors constraint rows for Melee and Placed and lets Placed allow Wall, and all three hit nothing yet.
+	BuildLabels<EDelivery>(OutDeliveries, &RecipeText::Delivery, &UDeliveryBehavior::IsImplemented);
+	BuildLabels<EShape>(OutShapes, &RecipeText::Shape, &RecipeShape::IsImplemented);
+
+	BuildLabels<EEffectType>(OutEffects, &RecipeText::EffectType, [Rules](EEffectType Value)
+	{
+		return !Rules || Rules->FindEffect(Value) != nullptr;
+	});
 }
 
 FString RecipeText::Tag(EEffectTag Value)

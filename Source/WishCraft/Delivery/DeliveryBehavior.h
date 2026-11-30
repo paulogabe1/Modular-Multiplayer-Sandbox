@@ -30,6 +30,14 @@ namespace RecipeShape
 	 */
 	void GatherTargets(UWorld* World, EShape Shape, const FVector& Origin, const FVector& Direction,
 		AActor* DirectHit, const AActor* Ignored, TArray<AActor*>& OutTargets);
+
+	/**
+	 * Whether GatherTargets has a case for Shape. Wall does not.
+	 *
+	 * A shape with no case hits nothing, so asking the switch is the only honest way to say which shapes a
+	 * recipe may name: a hand-kept list of implemented shapes is one more thing to forget to update.
+	 */
+	bool IsImplemented(EShape Shape);
 }
 
 /** How a recipe reaches its targets. One instance per equipped recipe, owned by the ability component. */
@@ -41,6 +49,14 @@ class UDeliveryBehavior : public UObject
 public:
 	/** Builds the behaviour for a delivery. Cheap, so the caller may rebuild rather than cache. */
 	static UDeliveryBehavior* MakeFor(EDelivery Delivery, UObject* Outer);
+
+	/**
+	 * Whether MakeFor can build this delivery: false for a delivery with no behaviour class yet.
+	 *
+	 * The wire vocabulary reads this rather than a list, so a delivery becomes nameable the moment its
+	 * behaviour exists and stays unreachable until then.
+	 */
+	static bool IsImplemented(EDelivery Delivery);
 
 	/**
 	 * Server only. Returns false when nothing could be delivered.

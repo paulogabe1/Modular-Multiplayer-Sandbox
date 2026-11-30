@@ -46,6 +46,21 @@ namespace
 
 namespace RecipeShape
 {
+	bool IsImplemented(EShape Shape)
+	{
+		switch (Shape)
+		{
+		case EShape::Single:
+		case EShape::Cone:
+		case EShape::Orb:
+			return true;
+
+		case EShape::Wall:
+		default:
+			return false;
+		}
+	}
+
 	void GatherTargets(UWorld* World, EShape Shape, const FVector& Origin, const FVector& Direction,
 		AActor* DirectHit, const AActor* Ignored, TArray<AActor*>& OutTargets)
 	{
@@ -138,6 +153,21 @@ namespace RecipeShape
 				*RecipeText::Shape(Shape));
 			break;
 		}
+	}
+}
+
+bool UDeliveryBehavior::IsImplemented(EDelivery Delivery)
+{
+	switch (Delivery)
+	{
+	case EDelivery::Projectile:
+	case EDelivery::Self:
+		return true;
+
+	case EDelivery::Melee:
+	case EDelivery::Placed:
+	default:
+		return false;
 	}
 }
 

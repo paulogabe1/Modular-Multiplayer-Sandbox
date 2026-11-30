@@ -224,4 +224,23 @@ namespace RecipeText
 	FString Shape(EShape Value);
 	FString EffectType(EEffectType Value);
 	FString Tag(EEffectTag Value);
+
+	/**
+	 * The wire spelling of any word above: uppercased, with every run of characters that is not a letter or
+	 * a digit collapsed to one underscore. "Speed Change" becomes SPEED_CHANGE, which is the token the
+	 * composition service speaks, so no vocabulary is written out a second time to agree with the service.
+	 */
+	FString WireLabel(const FString& InText);
+
+	/**
+	 * The labels this build accepts, one array per category, indexed by enum value.
+	 *
+	 * An entry is left empty when the value is out of reach, and an empty entry is what the parser refuses,
+	 * so a value stays unreachable without a second list saying that it is: an element or effect with no row
+	 * on the ruleset, a delivery MakeFor cannot build, and a shape GatherTargets has no case for all come out
+	 * empty here. A null ruleset knows of no gaps and labels everything, so a misconfigured project degrades
+	 * to the old permissive vocabulary instead of losing its whole element list.
+	 */
+	void BuildWireLabels(TArray<FString>& OutElements, TArray<FString>& OutDeliveries,
+		TArray<FString>& OutShapes, TArray<FString>& OutEffects);
 }

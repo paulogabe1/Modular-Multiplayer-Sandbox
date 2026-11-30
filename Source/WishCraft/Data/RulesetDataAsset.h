@@ -157,4 +157,18 @@ public:
 	 * phrase, which is what leaves the caller to describe it some other way.
 	 */
 	bool FindPhrase(const FAbilityRecipe& Recipe, FString& OutPhrase) const;
+
+#if WITH_EDITOR
+	/**
+	 * Writes Tools/intent_model/recipe_labels.json: every value this build can be asked for, in the wire
+	 * spelling the composition service speaks.
+	 *
+	 * Here rather than in a script because this asset is what decides the answer. Elements and Effects say
+	 * which of those exist, the delivery and shape switches say which of them run, and the cosmetics asset
+	 * says which forms are authored, so the file is a reading of the project rather than a list to keep in
+	 * step with it. A value added to the game cannot be missing from the service's vocabulary.
+	 */
+	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Ruleset")
+	void ExportWireLabels();
+#endif
 };

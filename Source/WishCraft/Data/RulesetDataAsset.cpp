@@ -2,6 +2,15 @@
 
 #include "Data/RecipeDefinitions.h"
 
+#if WITH_EDITOR
+#include "Core/RecipeSettings.h"
+#include "Data/RecipeCosmeticsDataAsset.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Policies/PrettyJsonPrintPolicy.h"
+#include "Serialization/JsonWriter.h"
+#endif
+
 bool FDeliveryConstraints::Allows(EShape InShape, const TArray<EEffectTag>& InTags, FString& OutReason) const
 {
 	if (!AllowedShapes.Contains(InShape))
@@ -39,6 +48,99 @@ const UStatusTemplate* URulesetDataAsset::FindStatus(FName InTemplate) const
 	const TObjectPtr<UStatusTemplate>* Found = Statuses.Find(InTemplate);
 	return Found ? Found->Get() : nullptr;
 }
+
+#if WITH_EDITOR
+void URulesetDataAsset::ExportWireLabels()
+{
+	TArray<FString> RawElements;
+	TArray<FString> RawDeliveries;
+	TArray<FString> RawShapes;
+	TArray<FString> RawEffects;
+	RecipeText::BuildWireLabels(RawElements, RawDeliveries, RawShapes, RawEffects);
+
+	// Each array is indexed by enum value and keeps a gap where a value is out of reach, which is a property
+	// of the parser. The file carries only the values that survive, in enum order.
+	auto Pack = [](const TArray<FString>& In, TArray<FString>& Out)
+	{
+		for (const FString& Label : In)
+		{
+			if (!Label.IsEmpty())
+			{
+				Out.Add(Label);
+			}
+		}
+	};
+
+	TArray<FString> ElementLabels;
+	TArray<FString> DeliveryLabels;
+	TArray<FString> ShapeLabels;
+	TArray<FString> EffectLabels;
+	Pack(RawElements, ElementLabels);
+	Pack(RawDeliveries, DeliveryLabels);
+	Pack(RawShapes, ShapeLabels);
+	Pack(RawEffects, EffectLabels);
+
+	// Forms come from the cosmetics asset, because that is the asset FindBody matches against: a row added
+	// there is a form the service can learn about without anyone retyping its name. Sorted, so the file does
+	// not change just because a row was inserted in the middle of the array.
+	TArray<FString> Forms;
+	if (const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics())
+	{
+		for (const FDeliveryFormCosmetics& Row : Cosmetics->DeliveryForms)
+		{
+			if (!Row.Form.IsNone())
+			{
+				Forms.AddUnique(Row.Form.ToString());
+			}
+		}
+	}
+	Forms.Sort();
+
+	// Status templates are reported as a set, never as an order: the atom head's index order is baked into
+	// the deployed weights, so the service keeps its own order and only checks that it knows every name here.
+	TArray<FString> StatusNames;
+	for (const TPair<FName, TObjectPtr<UStatusTemplate>>& Pair : Statuses)
+	{
+		StatusNames.Add(Pair.Key.ToString());
+	}
+	StatusNames.Sort();
+
+	FString Text;
+	const TSharedRef<TJsonWriter<TCHAR, TPrettyJsonPrintPolicy<TCHAR>>> Writer =
+		TJsonWriterFactory<TCHAR, TPrettyJsonPrintPolicy<TCHAR>>::Create(&Text);
+	Writer->WriteObjectStart();
+
+	auto WriteList = [&Writer](const TCHAR* Key, const TArray<FString>& Values)
+	{
+		Writer->WriteArrayStart(Key);
+		for (const FString& Value : Values)
+		{
+			Writer->WriteValue(Value);
+		}
+		Writer->WriteArrayEnd();
+	};
+
+	WriteList(TEXT("elements"), ElementLabels);
+	WriteList(TEXT("deliveries"), DeliveryLabels);
+	WriteList(TEXT("shapes"), ShapeLabels);
+	WriteList(TEXT("effects"), EffectLabels);
+	WriteList(TEXT("forms"), Forms);
+	WriteList(TEXT("statuses"), StatusNames);
+
+	Writer->WriteObjectEnd();
+	Writer->Close();
+
+	const FString Path = FPaths::ProjectDir() / TEXT("Tools/intent_model/recipe_labels.json");
+	if (FFileHelper::SaveStringToFile(Text, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		UE_LOG(LogRecipe, Log, TEXT("Wrote the wire label set to %s"), *Path);
+	}
+	else
+	{
+		UE_LOG(LogRecipe, Error, TEXT("Could not write the wire label set to %s"), *Path);
+	}
+}
+#endif
 
 const FDeliveryConstraints* URulesetDataAsset::FindDelivery(EDelivery InDelivery) const
 {

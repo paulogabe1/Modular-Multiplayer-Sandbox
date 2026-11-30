@@ -38,31 +38,44 @@ namespace
 		"shield\" and it takes the next slot of your kit. The ability keys still cast what is in the kit.");
 
 	/**
-	 * Wire labels the composition service speaks, in enum order. Parsing is by label and never by index,
-	 * so the model can be retrained without this file moving. A value with no label is a value the model
-	 * cannot ask for, which is how an unimplemented delivery stays unreachable.
+	 * Wire labels the composition service speaks, built by RecipeText::BuildWireLabels out of the game's own
+	 * data rather than written here: the ruleset's maps say which elements and effects exist, and the
+	 * delivery and shape switches say which of those run. Parsing is by label and never by index, so the
+	 * model can be retrained without this file moving. A value with no label is a value the model cannot
+	 * ask for, which is how an unimplemented delivery stays unreachable.
 	 */
-	const TCHAR* ElementLabels[] = { TEXT("NONE"), TEXT("FIRE"), TEXT("WATER"), TEXT("ICE") };
-	const TCHAR* DeliveryLabels[] = { TEXT("PROJECTILE"), TEXT("SELF") };
-	const TCHAR* ShapeLabels[] = { TEXT("SINGLE"), TEXT("CONE"), TEXT("ORB") };
-	const TCHAR* EffectLabels[] = { TEXT("DAMAGE"), TEXT("STATUS"), TEXT("ABSORB"), TEXT("SPEED_CHANGE"),
-		TEXT("IMPULSE"), TEXT("VISIBILITY") };
+	/** The four lists, rebuilt per call because they follow the ruleset: one that loads late must widen them. */
+	void BuildLabels(TArray<FString>& OutElements, TArray<FString>& OutDeliveries,
+		TArray<FString>& OutShapes, TArray<FString>& OutEffects)
+	{
+		RecipeText::BuildWireLabels(OutElements, OutDeliveries, OutShapes, OutEffects);
+	}
 
 	/** Label for one enum value; empty when the value has no label on the wire. */
 	template <typename TEnum>
-	FString LabelOf(const TCHAR* const* Labels, int32 Count, TEnum Value)
+	FString LabelOf(const TArray<FString>& Labels, TEnum Value)
 	{
 		const int32 Index = static_cast<int32>(Value);
-		return (Index >= 0 && Index < Count) ? FString(Labels[Index]) : FString();
+		return Labels.IsValidIndex(Index) ? Labels[Index] : FString();
 	}
 
-	/** Enum for one wire label. False when this build does not know the label. */
+	/**
+	 * Enum for one wire label. False when this build does not know the label.
+	 *
+	 * An empty entry is skipped rather than matched: an empty entry is a value this build cannot ask for, and
+	 * matching it would let a blank field name the one value that has to stay out of reach.
+	 */
 	template <typename TEnum>
-	bool ValueOf(const TCHAR* const* Labels, int32 Count, const FString& Label, TEnum& OutValue)
+	bool ValueOf(const TArray<FString>& Labels, const FString& Label, TEnum& OutValue)
 	{
-		for (int32 Index = 0; Index < Count; ++Index)
+		if (Label.IsEmpty())
 		{
-			if (Label.Equals(Labels[Index], ESearchCase::IgnoreCase))
+			return false;
+		}
+
+		for (int32 Index = 0; Index < Labels.Num(); ++Index)
+		{
+			if (!Labels[Index].IsEmpty() && Label.Equals(Labels[Index], ESearchCase::IgnoreCase))
 			{
 				OutValue = static_cast<TEnum>(Index);
 				return true;
@@ -113,22 +126,28 @@ namespace
 		FAbilityRecipe Recipe;
 		FString Label;
 
+		TArray<FString> ElementLabels;
+		TArray<FString> DeliveryLabels;
+		TArray<FString> ShapeLabels;
+		TArray<FString> EffectLabels;
+		BuildLabels(ElementLabels, DeliveryLabels, ShapeLabels, EffectLabels);
+
 		if (!(*RecipeObject)->TryGetStringField(TEXT("element"), Label)
-			|| !ValueOf(ElementLabels, UE_ARRAY_COUNT(ElementLabels), Label, Recipe.Element))
+			|| !ValueOf(ElementLabels, Label, Recipe.Element))
 		{
 			OutError = TEXT("The answer named no element this build knows.");
 			return false;
 		}
 
 		if (!(*RecipeObject)->TryGetStringField(TEXT("delivery"), Label)
-			|| !ValueOf(DeliveryLabels, UE_ARRAY_COUNT(DeliveryLabels), Label, Recipe.Delivery))
+			|| !ValueOf(DeliveryLabels, Label, Recipe.Delivery))
 		{
 			OutError = TEXT("The answer named no delivery this build knows.");
 			return false;
 		}
 
 		if (!(*RecipeObject)->TryGetStringField(TEXT("shape"), Label)
-			|| !ValueOf(ShapeLabels, UE_ARRAY_COUNT(ShapeLabels), Label, Recipe.Shape))
+			|| !ValueOf(ShapeLabels, Label, Recipe.Shape))
 		{
 			OutError = TEXT("The answer named no shape this build knows.");
 			return false;
@@ -156,7 +175,7 @@ namespace
 				FEffectSpec Effect;
 				FString EffectLabel;
 				if (!(*EffectObject)->TryGetStringField(TEXT("type"), EffectLabel)
-					|| !ValueOf(EffectLabels, UE_ARRAY_COUNT(EffectLabels), EffectLabel, Effect.EffectType))
+					|| !ValueOf(EffectLabels, EffectLabel, Effect.EffectType))
 				{
 					continue;
 				}
@@ -211,10 +230,16 @@ namespace
 	 */
 	void WriteRecipe(const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>>& Writer, const FAbilityRecipe& Recipe, const TCHAR* Identifier)
 	{
+		TArray<FString> ElementLabels;
+		TArray<FString> DeliveryLabels;
+		TArray<FString> ShapeLabels;
+		TArray<FString> EffectLabels;
+		BuildLabels(ElementLabels, DeliveryLabels, ShapeLabels, EffectLabels);
+
 		Writer->WriteObjectStart(Identifier);
-		Writer->WriteValue(TEXT("element"), LabelOf(ElementLabels, UE_ARRAY_COUNT(ElementLabels), Recipe.Element));
-		Writer->WriteValue(TEXT("delivery"), LabelOf(DeliveryLabels, UE_ARRAY_COUNT(DeliveryLabels), Recipe.Delivery));
-		Writer->WriteValue(TEXT("shape"), LabelOf(ShapeLabels, UE_ARRAY_COUNT(ShapeLabels), Recipe.Shape));
+		Writer->WriteValue(TEXT("element"), LabelOf(ElementLabels, Recipe.Element));
+		Writer->WriteValue(TEXT("delivery"), LabelOf(DeliveryLabels, Recipe.Delivery));
+		Writer->WriteValue(TEXT("shape"), LabelOf(ShapeLabels, Recipe.Shape));
 		Writer->WriteValue(TEXT("form"), Recipe.Form.ToString());
 		Writer->WriteValue(TEXT("cooldown"), Recipe.Cooldown);
 
@@ -222,7 +247,7 @@ namespace
 		for (const FEffectSpec& Effect : Recipe.Effects)
 		{
 			Writer->WriteObjectStart();
-			Writer->WriteValue(TEXT("type"), LabelOf(EffectLabels, UE_ARRAY_COUNT(EffectLabels), Effect.EffectType));
+			Writer->WriteValue(TEXT("type"), LabelOf(EffectLabels, Effect.EffectType));
 			Writer->WriteValue(TEXT("template"), Effect.Template.ToString());
 			Writer->WriteValue(TEXT("amount"), Effect.Amount);
 			Writer->WriteValue(TEXT("duration"), Effect.Duration);

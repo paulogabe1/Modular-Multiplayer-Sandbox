@@ -1,0 +1,34 @@
+{
+	"elements": [
+		"NONE",
+		"FIRE",
+		"WATER",
+		"ICE"
+	],
+	"deliveries": [
+		"PROJECTILE",
+		"SELF"
+	],
+	"shapes": [
+		"SINGLE",
+		"CONE",
+		"ORB"
+	],
+	"effects": [
+		"DAMAGE",
+		"STATUS",
+		"ABSORB",
+		"SPEED_CHANGE",
+		"IMPULSE",
+		"VISIBILITY"
+	],
+	"forms": [
+		"Pointed"
+	],
+	"statuses": [
+		"Burn",
+		"Poison",
+		"Slow",
+		"Wet"
+	]
+}
