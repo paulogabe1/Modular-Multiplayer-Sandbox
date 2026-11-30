@@ -8,7 +8,6 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "Abilities/RecipeTypes.h"
-#include "Curves/LinearColorRamp.h"
 #include "RecipeDefinitions.generated.h"
 
 class UMaterialInterface;
@@ -52,7 +51,7 @@ struct FElementMaterialParameter
 };
 
 /**
- * One gradient an element owns, paired with the colour-curve parameter that samples it.
+ * One colour curve an element owns, paired with the Niagara parameter that samples it.
  *
  * The curve is the Niagara data interface itself, because that is what the parameter holds: Niagara addresses a
  * colour curve by interface, not by value. The property is Instanced, which is what makes the Details panel expand
@@ -74,13 +73,6 @@ struct FElementColorCurve
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Instanced)
 	TObjectPtr<UNiagaraDataInterfaceColorCurve> Curve = nullptr;
-
-	/**
-	 * Nothing writes this any more. It is where the row briefly stored its gradient, kept under its original name so
-	 * assets saved in that shape still deserialize: PostLoad turns it back into Curve the first time they load.
-	 */
-	UPROPERTY()
-	FLinearColorRamp Gradient;
 };
 
 /**
@@ -167,11 +159,6 @@ public:
 	 * and no row can be written half-qualified. None stays None: an entry with no name paints nothing.
 	 */
 	static FName QualifyParameterName(FName AuthoredName);
-
-#if WITH_EDITOR
-	/** Rebuilds the colour-curve interface for any row that only carries a gradient. */
-	virtual void PostLoad() override;
-#endif
 
 	/**
 	 * The name every element's signature colour is written to, qualified already.

@@ -42,25 +42,6 @@ namespace
 		}
 	}
 
-	/**
-	 * Copies a ramp back into the Niagara colour-curve interface a parameter holds.
-	 *
-	 * FLinearColorRamp keeps its four curves private and hands them out only as curve-edit info, which is the one way
-	 * to read them from code. Red, green, blue, alpha is the order they come out in.
-	 */
-	void CopyRampIntoCurveInterface(const FLinearColorRamp& Ramp, UNiagaraDataInterfaceColorCurve& Destination)
-	{
-		const TArray<FRichCurveEditInfoConst> Channels = Ramp.GetCurves();
-		if (Channels.Num() != 4)
-		{
-			return;
-		}
-
-		Destination.RedCurve = *static_cast<const FRichCurve*>(Channels[0].CurveToEdit);
-		Destination.GreenCurve = *static_cast<const FRichCurve*>(Channels[1].CurveToEdit);
-		Destination.BlueCurve = *static_cast<const FRichCurve*>(Channels[2].CurveToEdit);
-		Destination.AlphaCurve = *static_cast<const FRichCurve*>(Channels[3].CurveToEdit);
-	}
 }
 
 FName UElementDefinition::QualifyParameterName(FName AuthoredName)
@@ -148,38 +129,6 @@ void UElementDefinition::CopyColorCurvesFromSystem()
 		Entry.Curve = DuplicateObject<UNiagaraDataInterfaceColorCurve>(Source, this);
 	}
 }
-
-#if WITH_EDITOR
-void UElementDefinition::PostLoad()
-{
-	Super::PostLoad();
-
-	// Rows store the data interface Niagara addresses the parameter by, but for a while they stored a gradient
-	// instead. An asset saved in that window still carries its keys in the ramp, so the interface is rebuilt from
-	// it here - which is why the round trip costs no authored curve data.
-	int32 RebuiltRows = 0;
-	for (FElementColorCurve& Entry : ColorCurves)
-	{
-		if (Entry.Curve || Entry.Gradient.IsEmpty())
-		{
-			continue;
-		}
-
-		UNiagaraDataInterfaceColorCurve* Restored = NewObject<UNiagaraDataInterfaceColorCurve>(this);
-		CopyRampIntoCurveInterface(Entry.Gradient, *Restored);
-		Entry.Curve = Restored;
-		++RebuiltRows;
-	}
-
-	UE_LOG(LogTemp, Display, TEXT("ElementDefinition %s: %d colour-curve rows, %d rebuilt from a stored gradient."),
-		*GetName(), ColorCurves.Num(), RebuiltRows);
-
-	if (RebuiltRows > 0)
-	{
-		MarkPackageDirty();
-	}
-}
-#endif
 
 void UElementDefinition::SyncMissingEntriesFromOtherElements()
 {
