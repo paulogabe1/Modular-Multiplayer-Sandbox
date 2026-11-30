@@ -87,29 +87,6 @@ const FElementColorParameter* UElementDefinition::FindSignatureColor() const
 	return nullptr;
 }
 
-void UElementDefinition::EnsureColorCurves()
-{
-	for (const FElementColorParameter& Entry : Colors)
-	{
-		if (Entry.Parameter.IsNone())
-		{
-			continue;
-		}
-
-		// Every colour gets a gradient slot so the two arrays read side by side in the details panel; an existing
-		// slot is left alone, because a curve the author already picked is not the editor's to replace.
-		const bool bKnown = ColorCurves.ContainsByPredicate([&Entry](const FElementColorCurve& Existing)
-		{
-			return Existing.Parameter == Entry.Parameter;
-		});
-
-		if (!bKnown)
-		{
-			ColorCurves.AddDefaulted_GetRef().Parameter = Entry.Parameter;
-		}
-	}
-}
-
 void UElementDefinition::CopyColorCurvesFromSystem()
 {
 	// Curves out of CurveSourceSystem, so the element starts from the values the VFX already uses rather than from
@@ -182,17 +159,5 @@ void UElementDefinition::SyncMissingEntriesFromOtherElements()
 		AddMissingElementEntries(ColorCurves, Other->ColorCurves);
 	}
 
-	EnsureColorCurves();
 #endif
 }
-
-#if WITH_EDITOR
-void UElementDefinition::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-
-	// A colour added by hand gets its gradient slot as soon as the row is committed, so the two arrays never sit at
-	// different lengths in the details panel.
-	EnsureColorCurves();
-}
-#endif

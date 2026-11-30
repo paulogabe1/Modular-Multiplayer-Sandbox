@@ -193,14 +193,6 @@ public:
 	 */
 	UFUNCTION(CallInEditor, Category = "Element")
 	void CopyColorCurvesFromSystem();
-
-protected:
-	/** Adds a curve slot for every colour that has none, so the two arrays read side by side. */
-	void EnsureColorCurves();
-
-#if WITH_EDITOR
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
-#endif
 };
 
 /**
