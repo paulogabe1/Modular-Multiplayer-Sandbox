@@ -7,6 +7,8 @@
 #include "Blueprint/UserWidget.h"
 #include "Core/RecipeSettings.h"
 #include "Core/WishCraft.h"
+#include "Data/RecipeDefinitions.h"
+#include "Data/RulesetDataAsset.h"
 #include "Dom/JsonObject.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -157,6 +159,22 @@ namespace
 					|| !ValueOf(EffectLabels, UE_ARRAY_COUNT(EffectLabels), EffectLabel, Effect.EffectType))
 				{
 					continue;
+				}
+
+				// The answer names slots and never emits a number, so any argument it leaves out has to
+				// come from the effect's own definition. Zero is not a neutral fallback here: it sits
+				// outside Damage's 1..200 range, so ClampEffectSpec resolves it to the minimum - every
+				// composed hit would land as 1 damage, an Absorb as a 1-point shield for 1 second, a
+				// SpeedChange as a 0.1x crawl, and an Impulse as nothing at all, because that path
+				// returns early on Amount <= 0.
+				if (const URulesetDataAsset* Rules = URecipeSettings::GetRuleset())
+				{
+					if (const UEffectDefinition* Definition = Rules->FindEffect(Effect.EffectType))
+					{
+						Effect.Amount = Definition->AmountRange.Default;
+						Effect.Duration = Definition->DurationRange.Default;
+						Effect.Multiplier = Definition->MultiplierRange.Default;
+					}
 				}
 
 				FString Template;
