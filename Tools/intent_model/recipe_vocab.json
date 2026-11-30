@@ -1,0 +1,38 @@
+{
+  "version": "P103",
+  "note": "The authored lexicon the recipe corpus is generated from. Words are lowercase and unstemmed; the generator affixes its own plurals and articles. A word may appear in more than one list - blast is a noun and a shape adjective, shield is a noun and an absorb verb - and the generator decides which role it is using from the template it picks.",
+  "elements": {
+    "FIRE": ["fire", "flame", "flaming", "blaze", "blazing", "burning", "ember", "inferno", "infernal", "cinder", "magma", "lava", "molten", "scorch", "scorching", "pyre", "pyro", "heat", "searing", "wildfire", "sun", "solar", "phoenix"],
+    "WATER": ["water", "aqua", "aqueous", "tide", "tidal", "wave", "ocean", "sea", "monsoon", "rain", "storm", "flood", "splash", "torrent", "stream", "river", "abyssal", "abyss", "deep", "marine", "hydro", "vapor", "steam", "mist", "tidecaller", "tsunami", "deluge"],
+    "ICE": ["ice", "icy", "frost", "frosty", "frozen", "freeze", "freezing", "glacial", "glacier", "arctic", "polar", "chill", "chilling", "snow", "snowy", "sleet", "hail", "crystal", "crystalline", "rime", "permafrost", "cryo", "winter", "blizzard"],
+    "NONE": ["arcane", "spectral", "ghostly", "phantom", "ethereal", "spirit", "void", "null", "plain", "ordinary", "mundane", "neutral", "kinetic", "force", "raw", "pure", "shadow", "shadowy", "umbral", "lightning", "thunder", "electric", "static", "shock", "spark", "plasma", "cosmic", "astral"]
+  },
+  "shapes": {
+    "SINGLE": ["single", "one", "precise", "focused", "aimed", "straight", "direct", "lone"],
+    "CONE": ["cone", "fan", "spread", "spray", "shotgun", "scatter", "wide", "sweeping", "arc", "cleave"],
+    "ORB": ["orb", "sphere", "ball", "aura", "zone", "ring", "dome", "bubble", "field", "cloud", "halo", "shell"]
+  },
+  "deliveries": {
+    "PROJECTILE": ["shoot", "shooting", "launch", "launched", "hurl", "hurls", "throw", "throws", "fire", "fires", "cast", "casts", "fling", "sling", "fire off"],
+    "SELF": ["shield", "shielded", "barrier", "ward", "warding", "guard", "guarded", "protect", "protects", "protecting", "absorb", "absorbs", "absorbing", "self", "myself", "me", "aura", "cloak", "mantle", "shell", "armor", "armour"]
+  },
+  "forms": {
+    "Pointed": ["knife", "knives", "blade", "blades", "spear", "spears", "lance", "lances", "spike", "spikes", "shard", "shards", "scythe", "scythes", "sword", "swords", "dagger", "daggers", "dart", "darts", "arrow", "arrows", "javelin", "needle", "needles", "thorn", "thorny", "claw", "talon", "sting", "fang", "fang of"]
+  },
+  "atoms": {
+    "DAMAGE": ["damage", "damages", "damaging", "hurt", "hurts", "hit", "hits", "strike", "strikes", "wound", "wounds", "slay", "harm", "attack", "offensive", "pain", "punch", "punchy", "smack", "bash", "crush"],
+    "IMPULSE": ["push", "pushes", "knockback", "knock", "knockback them", "shove", "shoves", "repel", "repels", "blast them back", "sends them flying", "launch them", "blow them away", "concussive", "impact"],
+    "ABSORB": ["absorb", "absorbs", "absorbing", "shield me", "shields me", "protect me", "protects me", "guard me", "guards me", "ward me", "a barrier", "barrier", "armor me", "soak damage"],
+    "SPEED_CHANGE": ["haste", "faster", "speed", "speeds", "speed up", "speeds me up", "quick", "quickness", "swift", "swiftness", "sprint", "run faster", "move faster", "boost my speed"],
+    "VISIBILITY": ["invisible", "invisibility", "vanish", "vanish me", "cloak me", "stealth", "stealthy", "hide me", "hidden", "unseen", "ghost me", "conceal me"],
+    "STATUS:Burn": ["burn", "burns", "burning", "ignite", "ignites", "set them on fire", "sets them on fire", "sear them", "scorch them", "char them", "ember them"],
+    "STATUS:Slow": ["slow", "slows", "slows them", "slowed", "slowing", "chill them", "chills them", "freeze them in place", "snare", "snared", "hamper"],
+    "STATUS:Wet": ["wet", "soak", "soaks", "soaks them", "soaking", "drench", "drenches", "splash them", "soggy", "waterlog", "moisten"],
+    "STATUS:Poison": ["poison", "poisons", "poisoned", "venom", "venomous", "toxic", "toxin", "acid", "corrode", "blight", "plague", "contaminate"]
+  },
+  "nouns": {
+    "neutral": ["bolt", "bolts", "blast", "blasts", "burst", "bursts", "shot", "shots", "missile", "missiles", "orb", "orbs", "sphere", "spheres", "ball", "balls", "ball of", "projectile", "projectiles", "bullet", "bullets", "rocket", "rockets", "comet", "comets", "meteor", "meteors", "stream", "beam", "beams", "ray", "rays", "wave", "waves", "nova", "novas", "explosion", "explosions", "cloud", "clouds", "storm", "chidori", "nova blast"],
+    "shield": ["shield", "shields", "barrier", "barriers", "ward", "wards", "bubble", "aura", "mantle", "shell", "guard", "dome", "armor", "armour"]
+  },
+  "refusals": ["pizza", "burger", "sandwich", "coffee", "beer", "music", "song", "volume", "mute", "sound", "pause", "menu", "score", "leaderboard", "settings", "map", "weather", "time", "clock", "hello", "hi", "thanks", "joke", "story", "dance", "sing", "cook", "sleep", "help", "what", "why", "how", "who", "when", "where", "please", "sorry", "goodbye", "okay", "yes", "no", "maybe", "heal", "health", "respawn", "quit", "exit", "save", "load", "restart", "level", "spawn", "teleport", "fly", "jump", "crouch", "reload", "aim", "sprint", "walk", "stop", "start", "test", "debug", "log"]
+}

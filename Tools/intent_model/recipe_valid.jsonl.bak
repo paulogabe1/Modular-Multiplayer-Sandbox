@@ -1,0 +1,662 @@
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "dome of snowy darts"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "a shadow guard"}
+{"atoms": ["DAMAGE", "SPEED_CHANGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "splash bursts that gives me haste"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "rimelance"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "lightning sphere waves"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "icyspike"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "rivershots in a halo"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "fire aura that protects me"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "a bit of speeds"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "burningnovas"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "give me a mundane shield"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "can you fly"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "sun wave that sets them on fire"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "frost claw in a cleave"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "wildfire clouds"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "neutrallance"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "give me a phoenix shell"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "shield of freezing"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "sweeping emberstream"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "knife of solar"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "cloud of hydro orbs"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "burning nova blast in a shotgun"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "use run faster"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "give me a frost aura"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "marineblasts"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "arctic ray"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "a tsunami bubble"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "some quick please"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "spread plain burst"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a lava ward"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "burning meteor in a dome"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "quick haste"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "a shotgun of fire ray"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "swiftness"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "abyss daggers in a cleave"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "a abyssal mantle"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "hail shards"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "hail rocket in a scatter"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "a river orbs"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "molten mantle that shields me"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "freezing ring sting"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "scatter water swords"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "dance the debug"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "cleave frozen blades"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "scythes of sun"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "blizzard spikes"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "barrier of permafrost"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "give me a hydro bubble"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "spiritshots that blights them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "ring waves"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a sweeping of polar fang of"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "tidewaves wounds them and waterlogs them"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "a bit of sprint"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "spread of waterdarts"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "can you when"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "cone of arctic beam"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "tidal swords that wounds them"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "permafrost beam slow"}
+{"atoms": ["VISIBILITY"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "give me hide me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "ball of of static"}
+{"atoms": ["VISIBILITY"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "invisible me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "spectral lances"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "shell needles"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "an aqua meteors"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "cryo sting that corrodes them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "ghostlylance"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "crystalline sword that strikes them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "a snowybolt"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "streammissiles"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "hi the teleport"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "a frozen dome"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "abyssalburst"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "debug the thanks"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "kinetic claw"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "winter missile"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "barriers of rain"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "ember bubble that protects me"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "a rime comet"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "guard of arctic"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "tidecaller shard"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "floodarrows"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "voidclouds"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "give me a null wards"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "respawn the yes"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an crystal arrow"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "a freezingbeams"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "sleet arc burst"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "ordinary wards that protects me"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "scatter of inferno dagger"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "shields of steam"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "coffee now"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an mistlance"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "give me a pure guard"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "ward of rain"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "flood orbs wet"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "scorching explosion"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "a water rockets"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "dome of flame"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "fang of ocean"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a fan of shadow thorn"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a scorch spears"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "wide permafrost missiles"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "umbral beams"}
+{"atoms": ["VISIBILITY"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "invisibility now"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "settings the exit"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "arrow of steam"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "neutral waves"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a searing javelin"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "thunder armor"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "a ring of electric spheres"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "hydroshards"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "glacierarrows"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "abyssal needle"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "cleave shot"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "plain aura that shields me"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "fire cloud spheres"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "let me be speeds me up"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "bullet of freezing"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "goodbye the heal"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "spark shields that protects me"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "lava guard that protects me"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "arc aqueousspikes"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an glacier arrow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "ordinary bullets"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "a blazing projectile"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "a ring of flaming sword"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "polar sting slows them down"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "cone of blaze burst"}
+{"atoms": ["VISIBILITY"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "ghost me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an river shard"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "sea shield that shields me"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "frozen wave that hits hard and snairs them"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "kineticneedles repels them"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "a monsooncloud"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "fire lance in a cleave"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a searing aura"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "shadowy waves"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "rawclaw"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "hail fan clouds"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "pyro blade hurts them and burns them"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "sun bubble that protects me"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "freezeclouds"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "give me a flood barrier"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "just sandwich"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "frosty barriers that shields me"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "shields of arctic"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "plasma ray strikes them"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "solar daggers leaves them burning"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "a kinetic armor"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "vapor guard that protects me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "arcane shot"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "spirit cone claw"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "sweeping ocean knives"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a spray of spectral spears"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "deluge beams wet"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "an burning explosions"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a aqueousthorny"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "static rockets"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "permafrostexplosions"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "stream lance in a ring"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "can you restart"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a infernal ward"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "coffee the where"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "winterthorn"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "wide lightning ball of"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "a ghostly ward"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "fan blizzard slow"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "chill orb projectile"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "a ring of lava blasts"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "magma bullet that sets them on fire"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "vapor spread talon"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an monsoon spear"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "dart of tsunami"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "give me a mist ward"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "shield of marine"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an icy fang"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "sphere of electric lance"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "blaze spike"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "projectiles of inferno"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "pyrespikes"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "staticorb"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "orb of neutral"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an freeze thorny"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "a spread of wildfire missiles"}
+{"atoms": ["DAMAGE", "SPEED_CHANGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "cloud ethereal speed"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "dome hail slow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "zone stream"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "pure zone lances"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "scatter solar missile"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "steam bullets"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "cloud arrows"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "cleave kineticbolts"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "i need swift"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "sweeping of steamfang"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an freezingthorny"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "aqueous cone blast"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "blades of lightning"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "pizza please"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "a orb of thunder rockets"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "rain needle"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "astral shards"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "pyroneedles"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "projectile of void"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "an phoenix orb"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "pyre wards that protects me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "void spike that does a lot of damage"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "give me a ocean dome"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "bubble thorny"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "ball of raw blade"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "kineticthorny"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "an raw nova blast"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "quick speed up"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "pizza the maybe"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "dome nova blast"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "an hydroballs"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "arc of spirit explosion"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "cryo knife slow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "spiritorbs"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "tsunamispear hurts them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a crystal blades"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "guard of inferno"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "delugeneedle"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "talon of flood"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "solar claw sears them"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "freezingjavelin"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a heat bubble"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "where the exit"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "ball of steamarrow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "forceball"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "an ordinarymissiles"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "sword of solar"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "a frozenmeteors"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "a river barrier"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "cryo missiles that snairs them"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "molten wave poison"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "an infernal ball"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "mundane sword"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "staticwave"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "oceanthorn"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a sweeping of river arrows"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "winter spikes in a cleave"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "deep talon"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "phoenix field shot"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "shock talon"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "storm of lava"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "stream darts in a cloud"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an polar lances"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "shots of burning"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "searing rocket leaves them burning"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a tsunamispears"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "shields of ordinary"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "blade of wildfire"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "freezescythe"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "burning darts burn"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "blazing shot that strikes them and ignites them"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "just log"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "chill shell"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "orb of raindart"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a pyro aura"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "molten spread blades"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an flameblade"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "a field of scorch darts"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "log the debug"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "a magma explosion"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "water cloud hurts them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "frozen needle that damages them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "phoenix shards"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "restart the pause"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "freezingcomet"}
+{"atoms": ["DAMAGE", "SPEED_CHANGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "a force sphere"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "cloud of inferno stream"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "an deep rockets"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "an deep orbs"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "give me a phoenix aura"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "ice nova blast that damages them"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "stop the beer"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "a electric shell"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "tidecaller knife that splashes them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "ball pure spears"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "frozenrocket"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "needles of aqueous"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a spray of snowy arrow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "marinemeteors"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "astral armor"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a wide of mist spears"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "neutral sword in a cloud"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "an wildfire spheres"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "water cone chidori"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "a kinetic wards"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "raw claw"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "a frost aura"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "mistswords"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "vaporcomets"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "let me be boost my speed"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "abyssal blasts"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "infernal nova blast"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "bullet of electric"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "tidenovas"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "orb of steam"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "i want to goodbye"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "steam fang of in a aura"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "steam spike wet"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "swords of stream"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "shell of flame scythes"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "give me a arctic mantle"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "pyre blade"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "frosty sword that strikes them"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "an flood missiles"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "glacialswords"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "cleave of tsunamifang"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "aura of frosty"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "permafrost fang of in a spread"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "a frostcomet"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "give me a ice shields"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a sun wards"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "scorchdagger"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "spawn the pizza"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "glacial spread thorn"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "thanks the where"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "aqueous orb wet"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "river javelin"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "a orb of splashmeteor"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "dome of umbral"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "searing halo bolts"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "an winter balls"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "crystal swords in a zone"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "cone of sparkbolts"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an phantom spear"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "mist fang in a cone"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "glacial wards that shields me"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "torrent halo projectile"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "voidwave"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a arc of cinder lance"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "beam of plain"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "infernalarrows that hurts them and burns them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "fan phoenixclaw"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "molten claw"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "pyre spike"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "a scatter of freezing spheres"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "heatdaggers"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a freezingfang"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "shadowy lances does a lot of damage and pushes them away"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an deep fang of"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "arcane shell cloud"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "an blaze storm"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "flaming bullets in a bubble"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a arctic shards"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "frosty shotgun ball of"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "give me a electric armor"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "inferno arrow"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "an cinderbeam"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "halo spirit lance"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "time"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "mute the restart"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "explosions of freezing"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "please the weather"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "arcane shards that strikes them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "bubble meteors"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "snow wide daggers"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "field of sleet meteor"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "polar novas"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "halo of scorchingknives"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "tide ball of in a fan"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "flamingcomet"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "icy explosions in a ball"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "shields of ice"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "ethereal armor that protects me"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "a spray of ordinary beams"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "scorching sphere that damages them and sears them"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "thunder shield"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "daggers of cryo"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "joke the crouch"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "a dome of mundane spear"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "bolts of flaming"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "fireray"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "molten novas"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "polar dome ball of"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "freezenovas"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "blazingscythe"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "score the sorry"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "monsoon halo knives"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "goodbye the start"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "vapordart"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "arc cloud"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "aqueousdarts"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "ring meteors"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "a arcanenova"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "astral projectile"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "blaze knife that ignites them"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "an cryo missile"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "cinder blades in a spray"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "frost dome that shields me"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "deep sweeping orb"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "void thorny"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "arcane spikes pushes them away"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "a frosty barriers"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "scorching darts"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "dome thunder talon"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "tidal dagger in a ball"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "i want to stop"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "an snoworb"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "spirit aura that protects me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "scorch explosions"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a ice fang of"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "frosty aura nova"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "halo of blazing blast"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "rain armour"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "fan ghostly comet"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "a spectralexplosion"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "knives of ethereal"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "neutral bursts that hurts them"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "cosmic barriers that protects me"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "give me a storm mantle"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "waverockets"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "shell of icy orb"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "wavedarts"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "ghostly bolts"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "blazing talon in a shell"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "stream shield that shields me"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "searing wide orb"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "fire orbs sears them"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "hydrothorn"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "flaming ward that shields me"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "blizzard mantle that shields me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "plain swords"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "sea knife"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "a orb of torrentballs"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "arc abyss spears"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "cleave nova"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "storm bubble"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "shadowy wave"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "a orb of river missiles"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "where the burger"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "glacial meteors"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "cryometeors slow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "a aquabursts"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "a lavameteors"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "shadow zone cloud"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "molten clouds that strikes them and burns them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "ball of of frosty"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "plain needle does damage"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "cindersting"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a shotgun of neutral lance"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "a searing clouds"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "deluge shell that protects me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "thunder cleave beams"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "pyro bullet that hurts them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "snowy dagger"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "sleet beam"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "blazenova sets them on fire"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an plasma blast"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "balls of hail"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a splashknives"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "hail ray"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "tidecaller clouds strikes them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "ball of spark"}
+{"atoms": ["DAMAGE", "SPEED_CHANGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "shotgun storm missile"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "arc of null lances"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "heat aura that protects me"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "song the exit"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a inferno sting"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "ice bullets that wounds them and pushes them away"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "shell phoenix burn"}
+{"atoms": ["VISIBILITY"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "i want hide me"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "phoenix guard that protects me"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "scorching cleave claw"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "tsunami aura lance"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "ember halo sting"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "mistclaw"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an shadowy blast"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "a shadow beams"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "sea sting"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "force rockets in a wide"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "phantom projectiles"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "polarknife"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "maybe the yes"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "comets of vapor"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "burning chidori"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "aqua ball fang"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "force claw"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "scythe of tsunami"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "a cryo meteor"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "snow javelin slow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "shockball that hurts them"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "splashrockets"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "rocket of inferno"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "frosty mantle"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "please please"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "sweeping of deluge blasts"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "how the test"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "scorch dome"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "barrier of searing"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "ghostly darts in a cleave"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "orb dagger"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "polar storm"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "splashscythes waterlogs them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "spray tidal knives"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "deluge daggers that waterlogs them"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "arctic spheres slow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "blazing arrow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "an null projectiles"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "a spread of tsunami thorn"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "shell wintercomet"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "bubble spectralcomets"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "sea balls"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "wave rockets in a orb"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "tsunami rockets"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "chillingbeams"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "a arctic shot"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "flood barriers that shields me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "ghostly javelin"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "icy explosions strikes them and hampers them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "orb suncomet"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "polar lances"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "chill orb"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a aqueousscythes"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "storm scythe"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "scorch storm in a scatter"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "mist shotgun rocket"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "a shotgun of glacial meteor"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "cloud crystal knives"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "an flamingorbs"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "snowdart in a arc"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "force wave that does a lot of damage"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "wavearrows in a spread"}
+{"atoms": ["VISIBILITY"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "cast vanish me"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "pyro cloud push"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "blazingbeam"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "a infernal comet"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "storm shard"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "glacier ward that protects me"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "cone sleet sting"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "give me a deluge barrier"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "flaming claw in a scatter"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "wide astral nova blast"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "fire meteor"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "a flame rocket"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "shotgun of astral spike"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "rawknives"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "cone flood blade"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "shields of raw"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "polar bubble that protects me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "mundanearrow in a spray"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "moltenmeteors that strikes them and leaves them burning"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "an snowy rockets"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "an arcane projectiles"}
+{"atoms": ["DAMAGE", "SPEED_CHANGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "abyssal spike gives me haste"}
+{"atoms": ["DAMAGE", "SPEED_CHANGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "pureorb"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "halo of cosmic burst"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a ember bubble"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "crystal ring burst"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "an sea nova"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "arc of sea rays"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "aim the score"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "crystal novas damages them and slows them down"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "cloud thorn"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "stream lance"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "quick"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "ordinary guard"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "permafrost blades"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a tide lance"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "phoenix swords"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "shots of abyss"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "dome of sleet"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "solarspikes hurts them and sets them on fire"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "a frost bubble"}
+{"atoms": ["DAMAGE", "SPEED_CHANGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an ethereal spikes"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "a ghostlyrockets"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "shell of snow"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a ordinary shards"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "start the where"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an frostarrows"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "a storm rocket"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "aura nullorbs"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "CONE", "support": 1, "text": "flame fan shots"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "sphere of tidecallerneedles"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "neutralwave that does a lot of damage"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "blaze ward that protects me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "pyreneedles"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "force beam"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "arctic dagger shoves them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "crystalline orb blades"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "ghostly shot"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "tiderocket"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "aim the please"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a wildfire armor"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "coffee the song"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a sun swords"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "explosion of electric"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "neutralbullet in a sweeping"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an hydroscythe"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "splash explosions that wounds them and splashes them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "zone of frosty knife"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "polar mantle"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "cleave of freeze orbs"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "a zone of deep orbs"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "shock dagger"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "aura scorching clouds"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "fire ball blast"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "splash swords that deals damage"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "river scatter sphere"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "ball ghostlywaves"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "scorching shotgun thorny"}
+{"atoms": ["SPEED_CHANGE"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "some sprint please"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "cloud aqueous wet"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a field of solar nova blast"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "weather the reload"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "deepcomets"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "aim the coffee"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "spectralfang deals damage and poisons them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "ball arrows"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a rimeclaw"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "sleet lance strikes them"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "song the stop"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "frostblast"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "a mist shield"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "shadowydarts"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "ocean needle that drenches them"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "ICE", "form": null, "shape": "ORB", "support": 1, "text": "hail guard that protects me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "scatter shadowy comets"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "pyro armour"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "shield of tidecaller"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "lance of hail"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "mundanedaggers"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "bubble of fire spikes"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "water waves does a lot of damage"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "spears of cryo"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "dome missile"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "burning barrier that protects me"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "ORB", "support": 1, "text": "aura fang of"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "vapor bursts in a sweeping"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "CONE", "support": 1, "text": "scatter staticbullet"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a flameshard"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "an heatknife"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "scorching spikes does a lot of damage and sears them"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "torrentstorm"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "phoenixprojectiles"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "fire storm"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "WATER", "form": null, "shape": "ORB", "support": 1, "text": "shell of steam"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "rimemeteor"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "cinder bubble that protects me"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "bubble of null"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "CONE", "support": 1, "text": "spray of glacierclaw"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "SINGLE", "support": 1, "text": "glacier bursts slow"}
+{"atoms": ["DAMAGE", "STATUS:Poison"], "delivery": "PROJECTILE", "element": "ICE", "form": null, "shape": "CONE", "support": 1, "text": "shotgun frozenballs"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "CONE", "support": 1, "text": "wave scatter blast"}
+{"atoms": ["DAMAGE", "IMPULSE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "wildfire storm that hits hard and blasts them back"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "a inferno scythe"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "WATER", "form": "Pointed", "shape": "ORB", "support": 1, "text": "monsoon aura arrows"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "force shield"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "ORB", "support": 1, "text": "field forceexplosions"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "molten thorny hurts them and scorches them"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "torrent burst wet"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "static spear"}
+{"atoms": ["ABSORB"], "delivery": "SELF", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "molten armour"}
+{"atoms": ["DAMAGE", "STATUS:Slow"], "delivery": "PROJECTILE", "element": "ICE", "form": "Pointed", "shape": "SINGLE", "support": 1, "text": "crystallinelance slow"}
+{"atoms": ["DAMAGE", "SPEED_CHANGE"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "SINGLE", "support": 1, "text": "scorching beam that gives me haste"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "SINGLE", "support": 1, "text": "explosion of storm"}
+{"atoms": ["DAMAGE", "STATUS:Wet"], "delivery": "PROJECTILE", "element": "WATER", "form": null, "shape": "CONE", "support": 1, "text": "splash arc sphere"}
+{"atoms": ["DAMAGE", "STATUS:Burn"], "delivery": "PROJECTILE", "element": "FIRE", "form": null, "shape": "ORB", "support": 1, "text": "a halo of searing bullets"}
+{"atoms": ["DAMAGE"], "delivery": "PROJECTILE", "element": "NONE", "form": null, "shape": "SINGLE", "support": 1, "text": "an nullball of"}
+{"atoms": [], "delivery": null, "element": null, "form": null, "shape": null, "support": 0, "text": "sleep"}
