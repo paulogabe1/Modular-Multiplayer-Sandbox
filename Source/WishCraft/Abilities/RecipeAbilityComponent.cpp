@@ -1,17 +1,18 @@
-#include "Abilities/RecipeAbilityComponent.h"
+﻿#include "Abilities/RecipeAbilityComponent.h"
 
 #include "Abilities/AbilityRecipeDataAsset.h"
-#include "Abilities/DeliveryBehavior.h"
-#include "Abilities/ElementDefinition.h"
-#include "Abilities/RecipeCosmeticsDataAsset.h"
-#include "Abilities/RulesetDataAsset.h"
+#include "Delivery/DeliveryBehavior.h"
+#include "Data/RecipeDefinitions.h"
+#include "Data/RecipeCosmeticsDataAsset.h"
+#include "Data/RulesetDataAsset.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameStateBase.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
-#include "RecipeSettings.h"
+#include "Core/RecipeSettings.h"
+#include "VFX/TextVfx.h"
 
 URecipeAbilityComponent::URecipeAbilityComponent()
 {
@@ -175,22 +176,35 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 	{
 		if (Cosmetics->FindEffect(Recipe.Delivery))
 		{
-			const UElementDefinition* Element = Rules->FindElement(Recipe.Element);
-			const FLinearColor Colour = Element ? Element->Color : Cosmetics->FallbackColor;
-			const FName ColorParameter = Element && !Element->ColorParameter.IsNone()
-				? Element->ColorParameter
-				: Cosmetics->FallbackColorParameter;
+			// A projectile leaves the hand; everything else happens on the body. Its effect is aimed by the
+			// same rule the shot is: under the framing camera that is the line to the other player, not the
+			// direction the caster happens to be facing, so a muzzle flash turned away from the target no
+			// longer contradicts the projectile the player watches fly.
+			const bool bProjectile = Recipe.Delivery == EDelivery::Projectile;
+			const FVector Origin = Owner->GetActorLocation();
+			const FRotator EffectRotation = bProjectile
+				? UProjectileDelivery::ResolveAimRotation(Owner, Origin)
+				: Owner->GetActorRotation();
+			const FVector Offset = bProjectile
+				? EffectRotation.Vector() * 60.f + FVector(0.f, 0.f, 40.f)
+				: FVector(0.f, 0.f, 90.f);
 
-				// A projectile leaves the hand; everything else happens on the body.
-				const FVector Origin = Owner->GetActorLocation();
-				const FVector Offset = Recipe.Delivery == EDelivery::Projectile
-					? Owner->GetActorForwardVector() * 60.f + FVector(0.f, 0.f, 40.f)
-					: FVector(0.f, 0.f, 90.f);
+			// The label's text is resolved here, on the side that holds the whole recipe: a machine handed
+			// only a delivery, a shape and an element cannot tell two abilities of the same shape apart. A
+			// recipe no phrase names - one authored by hand rather than typed - is named after what it is.
+			FString AbilityName;
+			if (!Rules->FindPhrase(Recipe, AbilityName))
+			{
+				AbilityName = FString::Printf(TEXT("%s %s"),
+					*RecipeText::Element(Recipe.Element), *RecipeText::Delivery(Recipe.Delivery));
+			}
 
-				MulticastPlayCastEffect(Recipe.Delivery, Recipe.Shape, Colour, ColorParameter,
-					Origin + Offset, Owner->GetActorRotation());
-				}
+			// The element travels as an identity, not as a colour: every machine resolves the same ruleset
+			// row, so the flat colours and the gradients that follow all come from one place.
+			MulticastPlayCastEffect(Recipe.Delivery, Recipe.Shape, Recipe.Element,
+				Origin + Offset, EffectRotation, AbilityName);
 		}
+	}
 
 	const float Cooldown = FMath::Max(0.f, Recipe.Cooldown);
 	if (Cooldown > 0.f)
@@ -202,7 +216,7 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 }
 
 void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery Delivery, EShape Shape,
-	FLinearColor ElementColor, FName ColorParameter, FVector Location, FRotator Rotation)
+	EElement Element, FVector Location, FRotator Rotation, const FString& AbilityName)
 {
 	const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics();
 	UWorld* World = GetWorld();
@@ -211,14 +225,19 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 		return;
 	}
 
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	const UElementDefinition* Definition = Rules ? Rules->FindElement(Element) : nullptr;
+
 	if (UNiagaraSystem* Effect = Cosmetics->FindEffect(Delivery))
 	{
 		UNiagaraComponent* Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, Effect, Location, Rotation,
 			FVector(1.f), /*bAutoDestroy*/ true);
 		if (Spawned)
 		{
-			// The one line the whole design turns on: the system is shared, the colour is the element's.
-			Spawned->SetVariableLinearColor(ColorParameter, ElementColor);
+			// The one line the whole design turns on: the system is shared, the look is the element's.
+			// One call paints the whole palette - flat colours, materials and every gradient - so a shared
+			// system follows the element rather than its authored defaults.
+			URecipeCosmeticsDataAsset::ApplyElementLook(Spawned, Definition, Cosmetics->FallbackColor);
 		}
 	}
 
@@ -238,8 +257,43 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 			Cosmetics->ShapeRadiusEffect, Ground, FRotator::ZeroRotator, FVector(1.f), /*bAutoDestroy*/ true);
 		if (Ring)
 		{
-			Ring->SetVariableFloat(Cosmetics->ShapeRadiusParameter, URecipeSettings::Get().OrbRadius);
-			Ring->SetVariableLinearColor(Cosmetics->ShapeRadiusColorParameter, ElementColor);
+			// The radius parameter name is the element's too, falling back to the element default when a recipe
+			// names an element the ruleset has no row for.
+			const FName RadiusParameter = Definition
+				? UElementDefinition::QualifyParameterName(Definition->ShapeRadiusParameter)
+				: UElementDefinition::DefaultShapeRadiusParameter();
+			Ring->SetVariableFloat(RadiusParameter, URecipeSettings::Get().OrbRadius);
+
+			// The ring is drawn by a system that wears the same element palette as the shield, so it goes
+			// through the same call: flat colours, materials and every gradient the element names, rather
+			// than one tint of its own that half its emitters never read.
+			URecipeCosmeticsDataAsset::ApplyElementLook(Ring, Definition, Cosmetics->FallbackColor);
 		}
+	}
+
+	// The ability's name, in the element's own colour, on whatever the cosmetics asset anchors it to. Resolved
+	// from the same element row the effect was painted from, so the label and the system cannot disagree about
+	// which element was cast; the anchor, its offset and the on/off switch all live on that asset. A caster
+	// anchor with no owner falls back to the effect rather than silently dropping the label.
+	if (Cosmetics->bShowAbilityText && !AbilityName.IsEmpty())
+	{
+		// One name per player at a time. With three abilities all in flight the labels land within a second of
+		// each other, and a stack of overlapping words names nothing. Cleared per machine, because each machine
+		// spawned its own label off this same multicast.
+		if (ActiveAbilityText.IsValid())
+		{
+			ActiveAbilityText->DestroyComponent();
+			ActiveAbilityText = nullptr;
+		}
+
+		const AActor* Caster = GetOwner();
+		const FVector Anchor = Cosmetics->AbilityTextAnchor == EAbilityTextAnchor::Caster && Caster
+			? Caster->GetActorLocation() + Cosmetics->AbilityTextOffset
+			: Location + Cosmetics->AbilityTextOffset;
+
+		const FElementColorParameter* Signature = Definition ? Definition->FindSignatureColor() : nullptr;
+		const FLinearColor Tint = Signature ? Signature->Color : Cosmetics->FallbackColor;
+
+		ActiveAbilityText = UTextVfxStatics::SpawnText(World, AbilityName.ToUpper(), Anchor, Tint);
 	}
 }

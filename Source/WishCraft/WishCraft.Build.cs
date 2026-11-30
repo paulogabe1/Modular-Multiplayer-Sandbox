@@ -23,16 +23,26 @@ public class WishCraft : ModuleRules
 			"Niagara"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "Json",
-			// The character casts to ASharedCameraManager to swap the view target, .cpp only.
-			"SharedCameraSystem",
-			// URecipeSettings derives from UDeveloperSettings, which lives in this module, not Engine.
-			"DeveloperSettings" });
+			PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "Json",
+				// The character casts to ASharedCameraManager to swap the view target, .cpp only.
+				"SharedCameraSystem",
+				// URecipeSettings derives from UDeveloperSettings, which lives in this module, not Engine.
+				"DeveloperSettings",
+				// UElementDefinition::SyncMissingEntriesFromOtherElements reads every element asset in the project
+				// from the asset registry, which is its own module rather than part of Engine.
+				"AssetRegistry" });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"WishCraft",
+			"WishCraft/Core",
+			"WishCraft/Match",
 			"WishCraft/Abilities",
+			"WishCraft/Delivery",
+			"WishCraft/Effects",
+			"WishCraft/Data",
 			"WishCraft/Rules",
+			"WishCraft/Parser",
+			"WishCraft/UI",
 			"WishCraft/Variant_Combat",
 			"WishCraft/Variant_Combat/AI",
 			"WishCraft/Variant_Combat/Animation",

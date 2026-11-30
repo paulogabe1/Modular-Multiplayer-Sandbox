@@ -27,6 +27,7 @@ Run from this directory:
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -477,6 +478,18 @@ def apply_client_fallback(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Measure the composed serve.py path.")
+    parser.add_argument(
+        "--checkpoint",
+        default=str(HERE / "model.pt"),
+        help=(
+            "Checkpoint to measure. The default is the one the game loads; point this at a "
+            "candidate (model_p44.pt) to score a retrain on the same exam without replacing "
+            "what serve.py ships."
+        ),
+    )
+    args = parser.parse_args()
+
     live = json.loads((HERE / "catalogue_live.json").read_text())
     full = json.loads((HERE / "catalogue.json").read_text())
     names = [token["name"] for token in live["tokens"]]
@@ -501,7 +514,7 @@ def main() -> None:
         " can score, by any system",
     )
 
-    model, vocab = load_checkpoint(str(HERE / "model.pt"))
+    model, vocab = load_checkpoint(args.checkpoint)
     baseline = score(rows, [baseline_intent(row["text"], live) for row in rows], live)
     neural_intents = model_intents(model, vocab, live, names, rows, CONFIDENCE)
     neural = score(rows, neural_intents, live)

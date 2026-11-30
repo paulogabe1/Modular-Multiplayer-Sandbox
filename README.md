@@ -5,8 +5,10 @@
 A two-player arena prototype in Unreal Engine 5.8 where abilities are *composed* rather than hand-built — an element, a
 delivery, a shape and a list of effects — and a typed sentence becomes a validated, replicated ability in a live match.
 
-Status: all seven build phases closed. Two clients on a listen server, abilities replicate, cosmetics spawn on every
-machine, 15/15 automation tests green.
+Status: all seven build phases closed, plus the cosmetics and element-colour work since. Two clients on a listen server,
+abilities replicate, cosmetics spawn on every machine, 14/14 automation tests green (headless run, 2026-11-28).
+
+**New here? Read `Docs/ProjectGuide.md` first.** It is the current map of the project and the rules for working in it.
 
 ---
 
@@ -60,6 +62,9 @@ replicated array says. Nothing about an ability exists on a client that the serv
 An ability is an `FAbilityRecipe`: four axes plus a list of scalar effect specs. Two recipes are the same ability only if
 the effect lists match as a **multiset** — `[Damage, Burn]` and `[Burn, Damage]` are one ability, not two.
 
+A fifth, optional field, `Form`, picks an alternative *look* for the delivery (for example a spiked projectile instead of a
+round one). It changes how an ability looks, never what it does, and an unauthored form falls back to the ordinary look.
+
 | Axis | Values in the prototype |
 | --- | --- |
 | Element | `None`, `Fire`, `Water`, `Ice`, `Lightning` |
@@ -77,7 +82,8 @@ Everything balance-shaped lives in data, not code:
   zero, so an unused argument cannot smuggle a value through.
 - `UElementDefinition` — colour, status it applies, HUD affordances.
 - `UEffectDefinition` / `UStatusTemplate` — what an effect actually does when it lands.
-- `URecipeCosmeticsDataAsset` — one Niagara system per delivery, plus the colour parameter the element writes into.
+- `URecipeCosmeticsDataAsset` — one Niagara system per delivery (plus optional per-form looks), and the parameter names the
+  element writes its colours, gradients and materials into.
 
 A new ability is a row of data. A new *delivery* is the only thing that needs new C++.
 
@@ -85,17 +91,22 @@ A new ability is a row of data. A new *delivery* is the only thing that needs ne
 
 ## Where the AI hook fits
 
-The intent layer turns a phrase into a recipe. It is deliberately an **input method**, never a dependency: it answers
-within a closed vocabulary, and the ability path never waits on it.
+**Today the game turns a phrase into a recipe with a deterministic phrase book, not a model.** `ApplyPhrase` resolves the
+typed text against `DA_Ruleset.PhraseBook` (exact match first, then the longest row whose words all appear), and the
+recipe is validated and clamped like any other. The ability path never waits on anything it cannot explain.
 
-- Measured on a held-out corpus of 578 rows: **0.930 as played**, **0.946 expressible**. The gap is vocabulary the model
-  can only approximate.
-- Four layers sit between a keystroke and an answer, in this order: exclusion rules, clause handling, the model, and a
-  keyword parser the client runs on an empty answer. A cast therefore cannot fail because a model did.
-- The vocabulary the model was trained against is the *retired* ability-name token set, which is why the live path treats
-  its output as a proposal to validate rather than a result to trust.
+A separate intent model exists in `Tools/intent_model/` and is **not connected to the game**. It was built against the
+retired three-token vocabulary, before abilities became recipes, and cannot express a recipe; reconnecting it means
+retraining. What is true of it:
 
-`Docs/IntentModelTutorial.md` walks the whole thing from corpus to checkpoint.
+- Measured on a 588-row corpus at confidence floor 0.50, with the served three-token vocabulary: **0.980 token set /
+  0.971 intent as played** (checkpoint P45), residual 18 rows. Quote the floor and the vocabulary with any figure.
+- Four layers answer in order: exclusion rules, clause handling, the model, and a keyword fallback on an empty answer.
+  The fallback lived in the game client and was deleted with the token layer.
+- The exam files are fixed and hash-checked, so every published number stays comparable.
+
+`Docs/IntentModelTutorial.md` walks the model from corpus to checkpoint (up to P40); `Tools/intent_model/README.md` has
+the operating rules and the later measurements.
 
 ---
 
@@ -116,7 +127,10 @@ within a closed vocabulary, and the ability path never waits on it.
 
 **Proven.** Recipe replication on a genuine two-client listen-server PIE; a server-decided outcome with a cosmetic on
 both machines; the HUD readout showing the cast recipe on the non-host client; a projectile that reaches its target from
-behind the shared framing camera; 15/15 automation tests over the ruleset, the phrase book and the asset tables.
+behind the shared framing camera; 14/14 automation tests over the ruleset, the phrase book and the asset tables.
+
+**Built but not yet seen.** The `Form` mechanism for a spiked projectile compiles and the lookup is in place, but no form
+row is authored (it needs a mesh and material) and it has not been played.
 
 **Not done, and known.** `Melee` and `Placed` have enum values, cosmetics rows and no implementation. There is no GAS —
 activation, cooldown and tags are hand-rolled on purpose (see the brief, decision 2). The HUD has no cooldown readout.
@@ -128,8 +142,9 @@ The projectile lock-on assumes exactly one other player and would need a target-
 
 | Document | What is in it |
 | --- | --- |
+| `Docs/ProjectGuide.md` | **Start here.** Current architecture, file map, data assets, working rules, known issues |
 | `Docs/BuildJournal.md` | The build as a tutorial: every system explained file by file, and every bug with its cause and evidence |
 | `Docs/Wishcraft Design Document and Agent Brief.md` | The brief this was built to — scope, decisions and their costs, working rules |
-| `Docs/Wishcraft_Design_AsBuilt_v2.md` | What the design became once it met the engine |
+| `Docs/Wishcraft_Design_AsBuilt_v2.md` | What the design became once it met the engine (its ability model is superseded; see the banner in that file) |
 | `Docs/IntentModelTutorial.md` | Corpus, training, checkpoint and evaluation for the intent layer |
 | `Docs/Phase1_RecipeDataModel.md` | The recipe data model on its own, before anything was built on it |

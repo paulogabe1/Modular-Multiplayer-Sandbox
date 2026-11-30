@@ -1367,8 +1367,25 @@ FAMILY_WEIGHTS = {
     # downward-word guard in the prepare branch.
     "param_speed_contrast": 1.0,
     "param_multi_agree": 1.2,
-    "request_want": 1.0,
+    "request_want": 2.55,
     "request_can_we": 1.0,
+    # P44: the one shape the model still drops names on. Every one of the 28 real misses left
+    # after P43 is a phrase whose only content words are ability names ("ball of fire, ghost",
+    # "can we do attack"), and the model does not merely hesitate on them -- 228 of 259 missed
+    # names sit below p 0.02, so no confidence floor can reach them (`Saved/sweep_floor.py` is
+    # flat from 0.30 to 0.80: tokset 0.663 -> 0.643). That shape is 10.9% of train and 22.0%
+    # of test, i.e. the corpus renders it at HALF the density the exam scores it at.
+    #
+    # `request_want` and `equip_only` are its two train-only renderers and carry 730 of the 853
+    # names-only training rows, so the weight goes here. `--train` goes up to 10000 in the same
+    # run, which holds every other family at its P39 row count instead of paying for these two
+    # out of their mass. Measured by `Saved/probe_bare_mass.py`.
+    #
+    # Train-only by construction: neither family has a test or valid twin, and each split draws
+    # from its own seeded stream, so test.jsonl must come out byte-identical
+    # (MD5 36d540b200b2f2d91cce825fa8928cfc). If that hash moves, the exam moved and the
+    # comparison is void -- regenerate with the same seed and check it before training.
+    "equip_only": 2.55,
     # 5.3% of training rows, and deliberately lopsided. The two abstain kinds do NOT cost
     # the same: `abstain_ood` ("make me a pizza") shares no vocabulary with a request, so
     # teaching it is cheap and it carries the user-facing case. `abstain_template`

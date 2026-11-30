@@ -48,7 +48,9 @@ Run:
 
 from __future__ import annotations
 
+import json
 import os
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Response
@@ -58,15 +60,48 @@ from clauses import apply_clauses
 from exclusion import apply_exclusion
 from schema import category_caps, load_catalogue, tokens_by_name
 from train import load_checkpoint, predict
+from train_recipes import decode_row as decode_recipe_row
+from train_recipes import load_checkpoint as load_recipe_checkpoint
 
 HERE = Path(__file__).parent
 CHECKPOINT = os.environ.get("INTENT_CHECKPOINT", str(HERE / "model.pt"))
 CONFIDENCE = float(os.environ.get("INTENT_CONFIDENCE", "0.50"))
+RECIPE_CHECKPOINT = os.environ.get("RECIPE_CHECKPOINT", str(HERE / "model_recipes.pt"))
+RECIPE_CONFIDENCE = float(os.environ.get("RECIPE_CONFIDENCE", "0.50"))
+
+# Every composed answer is recorded, because the only way to correct a wrong one is to see it later. The
+# file is appended to and never rewritten: a session's mistakes are the dataset the next checkpoint is
+# built from. Feedback from the game lands in Saved/RecipeFeedback and is folded in by feedback_to_authored.
+CALL_LOG = HERE / "logs" / "recipe_calls.jsonl"
+
+
+def log_recipe_call(text: str, recipe, confidence: float, source: str) -> None:
+    """Append one answer to the call log.
+
+    Never raises: a full disk or a read-only folder must not turn a working cast into a failed one. The
+    request already has its answer by the time this runs, so the worst case is a missing log line.
+    """
+    try:
+        CALL_LOG.parent.mkdir(parents=True, exist_ok=True)
+        row = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "text": text,
+            "recipe": recipe,
+            "confidence": round(float(confidence), 4),
+            "source": source,
+        }
+        with CALL_LOG.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, sort_keys=True) + "\n")
+    except OSError as error:
+        print(f"recipe call log failed: {error}")
 
 app = FastAPI(title="WishCraft intent model", version="1.0")
 
 _model = None
 _vocab = None
+_recipe_model = None
+_recipe_vocab = None
+_recipe_space = None
 
 
 def get_model():
@@ -77,9 +112,21 @@ def get_model():
     return _model, _vocab
 
 
+def get_recipe_model():
+    """The composition model loads separately: it is a different task with its own label space."""
+    global _recipe_model, _recipe_vocab, _recipe_space
+    if _recipe_model is None:
+        _recipe_model, _recipe_vocab, _recipe_space = load_recipe_checkpoint(RECIPE_CHECKPOINT)
+    return _recipe_model, _recipe_vocab, _recipe_space
+
+
 class RuleRequest(BaseModel):
     text: str
     tokens: list[dict]
+
+
+class RecipeRequest(BaseModel):
+    text: str
 
 
 def build_catalogue(request_tokens: list[dict]) -> dict:
@@ -115,11 +162,16 @@ def build_catalogue(request_tokens: list[dict]) -> dict:
 @app.get("/health")
 def health() -> dict:
     model, vocab = get_model()
+    recipe_model, recipe_vocab, recipe_space = get_recipe_model()
     return {
         "status": "ok",
         "checkpoint": CHECKPOINT,
         "vocab_words": len(vocab.words),
         "confidence_floor": CONFIDENCE,
+        "recipe_checkpoint": RECIPE_CHECKPOINT,
+        "recipe_vocab_words": len(recipe_vocab.words),
+        "recipe_bundles": len(recipe_space.bundles),
+        "recipe_confidence_floor": RECIPE_CONFIDENCE,
     }
 
 
@@ -174,3 +226,24 @@ def rules(request: RuleRequest, response: Response) -> dict:
             for entry in result["tokens"]
         ]
     }
+
+
+@app.post("/rules_recipe")
+def rules_recipe(request: RecipeRequest, response: Response) -> dict:
+    """A phrase in, one composed ability out - or a refusal.
+
+    The sibling of `/rules`, for the other half of the problem. `/rules` says which abilities you
+    already own a sentence names; this says what ability a sentence describes, including one nobody
+    wrote a phrase-book row for.
+
+    The response is slots and nothing else. The model never emits a number, so the caller seeds each
+    effect's Amount/Duration/Multiplier from its own definition default and clamps it, and
+    `IsRecipeStructurallyValid` decides whether the answer is castable at all. `recipe` is null when
+    the gate refuses the phrase; that is the signal to fall back to a refusal, not to invent one.
+    """
+    model, vocab, space = get_recipe_model()
+    result = decode_recipe_row(model, vocab, space, request.text, threshold=RECIPE_CONFIDENCE)
+    source = "model" if result["recipe"] else "refused"
+    response.headers["X-Recipe-Source"] = source
+    log_recipe_call(request.text, result["recipe"], result["confidence"], source)
+    return {"recipe": result["recipe"], "confidence": result["confidence"]}

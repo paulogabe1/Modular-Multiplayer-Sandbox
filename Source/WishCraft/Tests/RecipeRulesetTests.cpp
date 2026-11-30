@@ -1,7 +1,6 @@
-#include "Abilities/RulesetDataAsset.h"
-#include "Abilities/ElementDefinition.h"
-#include "Abilities/EffectDefinition.h"
-#include "RecipeSettings.h"
+﻿#include "Data/RulesetDataAsset.h"
+#include "Data/RecipeDefinitions.h"
+#include "Core/RecipeSettings.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS

@@ -69,6 +69,49 @@ def normalise(text: str) -> list[str]:
     return WORD_RE.findall(text.lower())
 
 
+MIN_COMPOUND_PART = 3
+
+
+def split_compound_words(words: list[str], known, min_part: int = MIN_COMPOUND_PART) -> list[str]:
+    """Split an out-of-vocabulary word into known words: `fireknife` -> `fire`, `knife`.
+
+    `normalise` cuts on letters, digits and apostrophes only, so a player who types
+    "fireknife" hands the encoder ONE token. That token is out of vocabulary, which means
+    the element word sitting inside it never arrives as a word the model has seen, and the
+    element head answers `NONE` for a sentence that plainly names fire.
+
+    `known` is anything supporting `in` -- `Vocab.index` is a dict, so it qualifies. Three
+    guards keep this from damaging ordinary input: a word already in the vocabulary is
+    never touched, a word shorter than two minimum-length parts is never touched, and every
+    part of a split must itself be a known word. Longest part first, and the remainder must
+    still split cleanly, so an ambiguous word prefers its longest valid reading.
+    """
+    out: list[str] = []
+    for word in words:
+        if word in known or len(word) < 2 * min_part:
+            out.append(word)
+            continue
+        parts = _split_word(word, known, min_part)
+        out.extend(parts if parts is not None else [word])
+    return out
+
+
+def _split_word(word: str, known, min_part: int) -> list[str] | None:
+    def walk(start: int) -> list[str] | None:
+        if start >= len(word):
+            return []
+        for end in range(len(word), start + min_part - 1, -1):
+            piece = word[start:end]
+            if piece not in known:
+                continue
+            rest = walk(end)
+            if rest is not None:
+                return [piece, *rest]
+        return None
+
+    return walk(0)
+
+
 def trigram_hashes(word: str) -> list[int]:
     """Stable character trigram hashes for one word.
 
@@ -97,14 +140,22 @@ class Vocab:
         self.ngram_base = len(self.words)
         self.size = self.ngram_base + NGRAM_BUCKETS
 
-    def encode(self, text: str) -> list[int]:
+    def encode(self, text: str, split_compounds: bool = False) -> list[int]:
         """Always returns exactly `max_len` ids, zero-padded.
 
         Fixed length matters: every caller builds a tensor from a list of these, and a
         ragged list cannot become a rectangular tensor.
+
+        `split_compounds` is OFF by default, so the token model keeps tokenising exactly as
+        it did when P45 was measured. The recipe path turns it on: that model reads whole
+        invented sentences, unspaced ones included, where the token model only ever read
+        the phrase-book rows this corpus was built from.
         """
+        words = normalise(text)
+        if split_compounds:
+            words = split_compound_words(words, self.index)
         ids: list[int] = []
-        for word in normalise(text):
+        for word in words:
             ids.append(self.index.get(word, 1))
             for hashed in trigram_hashes(word):
                 ids.append(self.ngram_base + hashed)
@@ -196,6 +247,7 @@ class IntentModel(nn.Module):
         dim_feedforward: int = 256,
         dropout: float = 0.1,
         use_pooled_phrase: bool = True,
+        use_set_features: bool = True,
     ):
         super().__init__()
         self.phrase_encoder = Encoder(
@@ -210,8 +262,20 @@ class IntentModel(nn.Module):
         # Presence is scored with the candidate SET in view, so the head can rank rather
         # than merely match. Inputs: phrase, candidate, candidate-set mean, this
         # candidate's similarity, and its similarity relative to the best candidate.
+        self.use_set_features = use_set_features
+        # P45 ablation (`--no-set-features`). The head is normally told what the candidate
+        # SET looks like -- its mean, and this candidate's similarity relative to the best
+        # match -- so it can express "everything except X" for the complement families.
+        # Every remaining presence miss is the opposite case: a plain list where several
+        # candidates match and all of them should fire. Measured by
+        # `Saved/probe_peak_vs_pool.py`: the dropped name already averages rank 1.64 of 3 by
+        # similarity, so the head is not failing to FIND it, it is vetoing it -- and the set
+        # features are the only input that can say "several candidates look alike, demur".
+        # Dropping them leaves a per-candidate match. The complement families score 0.000
+        # with or without them: `exclusion.py` answers those 143 rows.
+        presence_width = (3 * d_model + 2) if use_set_features else (2 * d_model + 1)
         self.presence_head = nn.Sequential(
-            nn.Linear(3 * d_model + 2, 256),
+            nn.Linear(presence_width, 256),
             nn.GELU(),
             nn.Dropout(dropout),
             nn.Linear(256, 1),
@@ -265,19 +329,19 @@ class IntentModel(nn.Module):
         rows, width = phrase.shape
         candidates = tokens.size(0)
         similarity = (phrase @ tokens.T) / self.temperature.clamp(min=1e-3)
-        best = similarity.max(dim=1, keepdim=True).values
-        scalars = torch.stack([similarity, similarity - best], dim=-1)
 
-        features = torch.cat(
-            [
-                phrase.unsqueeze(1).expand(rows, candidates, width),
-                tokens.unsqueeze(0).expand(rows, candidates, width),
-                tokens.mean(0).view(1, 1, width).expand(rows, candidates, width),
-                scalars,
-            ],
-            dim=-1,
-        )
-        return self.presence_head(features).squeeze(-1)
+        columns = [
+            phrase.unsqueeze(1).expand(rows, candidates, width),
+            tokens.unsqueeze(0).expand(rows, candidates, width),
+        ]
+        if self.use_set_features:
+            best = similarity.max(dim=1, keepdim=True).values
+            columns.append(tokens.mean(0).view(1, 1, width).expand(rows, candidates, width))
+            columns.append(torch.stack([similarity, similarity - best], dim=-1))
+        else:
+            columns.append(similarity.unsqueeze(-1))
+
+        return self.presence_head(torch.cat(columns, dim=-1)).squeeze(-1)
 
     def attend(
         self,
@@ -675,6 +739,15 @@ def main() -> None:
         action="store_true",
         help="Withhold the parameter-agnostic pooled phrase from the bucket trunk.",
     )
+    parser.add_argument(
+        "--no-set-features",
+        action="store_true",
+        help=(
+            "Withhold the candidate-set features from the presence head: the head then "
+            "scores each candidate against the phrase alone and cannot see how alike the "
+            "other candidates are. Ablation for the list-veto described in IntentModel."
+        ),
+    )
     parser.add_argument("--out", default=str(HERE / "model.pt"))
     args = parser.parse_args()
 
@@ -710,6 +783,7 @@ def main() -> None:
         nhead=args.heads,
         layers=args.layers,
         use_pooled_phrase=not args.no_pooled_phrase,
+        use_set_features=not args.no_set_features,
     ).to(device)
     parameter_count = sum(p.numel() for p in model.parameters())
     print(f"parameters    : {parameter_count:,}")
@@ -776,6 +850,7 @@ def main() -> None:
                         "nhead": args.heads,
                         "layers": args.layers,
                         "use_pooled_phrase": not args.no_pooled_phrase,
+                        "use_set_features": not args.no_set_features,
                     },
                     "held_out_token": held_out,
                     "token_names": token_names,

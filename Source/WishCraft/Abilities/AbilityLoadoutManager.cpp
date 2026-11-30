@@ -1,12 +1,12 @@
-#include "Abilities/AbilityLoadoutManager.h"
+﻿#include "Abilities/AbilityLoadoutManager.h"
 
 #include "Abilities/RecipeAbilityComponent.h"
-#include "Abilities/RulesetDataAsset.h"
+#include "Data/RulesetDataAsset.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
-#include "RecipeSettings.h"
-#include "WishCraftGameState.h"
+#include "Core/RecipeSettings.h"
+#include "Core/WishCraftGameState.h"
 
 UAbilityLoadoutManager::UAbilityLoadoutManager()
 {
@@ -208,24 +208,60 @@ bool UAbilityLoadoutManager::ServerAddPhrase(const FString& Phrase, FString& Out
 		return false;
 	}
 
+	return AppendRecipeToKit(Named, OutError);
+}
+
+bool UAbilityLoadoutManager::ServerAddComposedRecipe(const FAbilityRecipe& Recipe, FString& OutError)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		OutError = TEXT("Only the host can choose abilities.");
+		return false;
+	}
+
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	if (!Rules)
+	{
+		OutError = TEXT("No ruleset is loaded, so a composed recipe cannot be checked.");
+		LastError = OutError;
+		UE_LOG(LogRecipe, Error, TEXT("%s"), *OutError);
+		OnLoadoutMessage.Broadcast(OutError);
+		return false;
+	}
+
+	// Structure first, so a rejection names what the model got wrong rather than how many slots are in the
+	// kit. This is the same order an authored recipe goes through, minus the phrase book it never saw.
+	if (!Rules->IsRecipeStructurallyValid(Recipe, OutError))
+	{
+		LastError = OutError;
+		UE_LOG(LogRecipe, Warning, TEXT("Composed recipe rejected: %s"), *OutError);
+		OnLoadoutMessage.Broadcast(OutError);
+		return false;
+	}
+
+	return AppendRecipeToKit(Recipe, OutError);
+}
+
+bool UAbilityLoadoutManager::AppendRecipeToKit(const FAbilityRecipe& Recipe, FString& OutError)
+{
 	// The first phrase replaces the authored seed. Appending to it instead would put a fourth ability on
 	// a three-slot loadout, and the rejection would be about the slot count rather than about the phrase.
 	TArray<FAbilityRecipe> Kit = bPhraseKitStarted ? Loadout : TArray<FAbilityRecipe>();
 
 	// Two identical recipes would be two keys casting the same ability, which is never what was meant.
-	if (Kit.Contains(Named))
+	if (Kit.Contains(Recipe))
 	{
-		OutError = FString::Printf(TEXT("%s is already in your kit."), *Named.ToString());
+		OutError = FString::Printf(TEXT("%s is already in your kit."), *Recipe.ToString());
 		LastError = OutError;
-		UE_LOG(LogRecipe, Log, TEXT("Phrase ignored: %s"), *OutError);
+		UE_LOG(LogRecipe, Log, TEXT("Recipe ignored: %s"), *OutError);
 		OnLoadoutMessage.Broadcast(OutError);
 		return false;
 	}
 
-	Kit.Add(Named);
+	Kit.Add(Recipe);
 
 	// The same gate an authored loadout passes: clamp, validate, publish. A recipe that arrived from a
-	// phrase has no easier route into the match than one written by hand.
+	// phrase or from the model has no easier route into the match than one written by hand.
 	if (!ServerSetLoadout(Kit, OutError))
 	{
 		return false;
@@ -233,7 +269,7 @@ bool UAbilityLoadoutManager::ServerAddPhrase(const FString& Phrase, FString& Out
 
 	bPhraseKitStarted = true;
 
-	const FString Message = FString::Printf(TEXT("%s is now slot %d."), *Named.ToString(), Kit.Num());
+	const FString Message = FString::Printf(TEXT("%s is now slot %d."), *Recipe.ToString(), Kit.Num());
 	UE_LOG(LogRecipe, Log, TEXT("%s"), *Message);
 	OnLoadoutMessage.Broadcast(Message);
 	return true;

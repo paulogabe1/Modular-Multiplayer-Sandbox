@@ -1,5 +1,12 @@
 # Intent model
 
+> **Current state (2026-11-28).** The shipped checkpoint is **P45** (`model.pt`, md5 `4b672d5cb33f6f9fbee243fedd6fd4fc`), not P39:
+> served as played **0.980 token set / 0.971 intent**, residual 18 of 588, floor 0.50, served vocabulary Fireball 12 /
+> Invisibility 13 / SpeedBoost 12 keywords. The tables below are P39-era and are kept as the record of that stage.
+> The model is **not wired into the game**: the game types through a deterministic phrase book, the model speaks the retired
+> three-token vocabulary, and the client keyword fallback it was measured with no longer exists. Protected files and operating
+> rules are in `Docs/ProjectGuide.md` section 9 and the journal's P81 entry.
+
 A small, purpose-trained model that turns a free-text rule into **ability names plus
 parameter buckets**. It is not a language model bolted on for novelty: it exists because
 `URuleParserLibrary::ParseRuleText` is pure substring containment, so it has no negation

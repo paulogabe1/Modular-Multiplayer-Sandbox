@@ -9,6 +9,25 @@
 #include "RecipeTypes.generated.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogRecipe, Log, All);
+DECLARE_LOG_CATEGORY_EXTERN(LogSandbox, Log, All);
+
+/** Allowed numeric range for one named ability parameter. */
+USTRUCT(BlueprintType)
+struct FAbilityParamRange
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Min = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Max = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Default = 0.f;
+
+	float ClampValue(float InValue) const { return FMath::Clamp(InValue, Min, Max); }
+};
 
 /**
  * Element. None is the elementless case and is first on purpose: a default-constructed recipe has no
@@ -115,34 +134,34 @@ struct FEffectSpec
 {
 	GENERATED_BODY()
 
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EEffectType EffectType = EEffectType::Damage;
 
 	/** Status only: the UStatusTemplate row this spec names. */
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName Template = NAME_None;
 
 	/** Damage and Absorb amount, Impulse strength, or the Visibility alpha. */
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float Amount = 0.f;
 
 	/** Status, Absorb, SpeedChange or Visibility duration, in seconds. */
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float Duration = 0.f;
 
 	/** SpeedChange only: the stat multiplier, e.g. 1.5 or 0.6. */
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float Multiplier = 0.f;
 
 	/** Status only: seconds between ticks. 0 means the status does not tick. */
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float TickInterval = 0.f;
 
 	/**
 	 * Which part of the shape's selection this effect is for. Anyone by default, so a recipe authored before
 	 * this field existed keeps applying to every target it gathers.
 	 */
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EEffectRecipient Recipient = EEffectRecipient::Anyone;
 
 	bool operator==(const FEffectSpec& Other) const;
@@ -162,20 +181,28 @@ struct FAbilityRecipe
 {
 	GENERATED_BODY()
 
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EElement Element = EElement::None;
 
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EDelivery Delivery = EDelivery::Self;
 
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EShape Shape = EShape::Single;
 
+	/**
+	 * Which look of the delivery this ability wears, such as a spiked projectile instead of a round one.
+	 * None is the delivery's ordinary look. A form changes how the ability looks and nothing about what it
+	 * does; a form the cosmetics asset has no row for falls back to the ordinary look.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName Form = NAME_None;
+
 	/** An array, never a TMap: this struct travels inside a replicated array. */
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TArray<FEffectSpec> Effects;
 
-	UPROPERTY(BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float Cooldown = 3.f;
 
 	/**

@@ -72,6 +72,17 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Loadout")
 	bool ServerAddPhrase(const FString& Phrase, FString& OutError);
 
+	/**
+	 * Server only: add a recipe the composition model proposed to this player's kit.
+	 *
+	 * No phrase book here, because the sentence did not name a row - but the same gate: the ruleset is
+	 * asked whether the recipe is legal before it is clamped, validated and published. The model emits
+	 * labels only and never a number, so it cannot put a value into the match that the ruleset has not
+	 * already agreed to.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Loadout")
+	bool ServerAddComposedRecipe(const FAbilityRecipe& Recipe, FString& OutError);
+
 	/** Client entry point; routes to the server. */
 	UFUNCTION(BlueprintCallable, Category = "Loadout")
 	void RequestSetLoadout(const TArray<FAbilityRecipe>& Recipes);
@@ -102,6 +113,12 @@ protected:
 
 	/** The pawn's caster, or null when this player has no pawn or a pawn with no recipe component. */
 	URecipeAbilityComponent* GetPawnCaster() const;
+
+	/**
+	 * The whole add tail, shared by both ways a recipe can arrive: a duplicate check, the append, then
+	 * the clamp/validate/publish gate. Whichever path produced the recipe, it enters the match here.
+	 */
+	bool AppendRecipeToKit(const FAbilityRecipe& Recipe, FString& OutError);
 
 	UPROPERTY()
 	FString LastError;

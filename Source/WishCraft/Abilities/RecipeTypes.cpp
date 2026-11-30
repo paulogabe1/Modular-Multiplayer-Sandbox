@@ -132,7 +132,7 @@ FString FEffectSpec::ToString() const
 
 bool FAbilityRecipe::operator==(const FAbilityRecipe& Other) const
 {
-	if (Element != Other.Element || Delivery != Other.Delivery || Shape != Other.Shape)
+	if (Element != Other.Element || Delivery != Other.Delivery || Shape != Other.Shape || Form != Other.Form)
 	{
 		return false;
 	}
@@ -167,6 +167,11 @@ FString FAbilityRecipe::ToString() const
 {
 	FString Result = FString::Printf(TEXT("%s %s %s"),
 		*RecipeText::Element(Element), *RecipeText::Delivery(Delivery), *RecipeText::Shape(Shape));
+
+	if (!Form.IsNone())
+	{
+		Result += FString::Printf(TEXT(" (%s)"), *Form.ToString());
+	}
 
 	for (const FEffectSpec& Effect : Effects)
 	{

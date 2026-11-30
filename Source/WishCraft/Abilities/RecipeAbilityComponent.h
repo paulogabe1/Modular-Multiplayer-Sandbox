@@ -10,6 +10,7 @@
 #include "RecipeAbilityComponent.generated.h"
 
 class UDeliveryBehavior;
+class UNiagaraComponent;
 
 UCLASS(ClassGroup = (Abilities), meta = (BlueprintSpawnableComponent))
 class URecipeAbilityComponent : public UActorComponent
@@ -54,16 +55,22 @@ public:
 	void SetRecipes(const TArray<FAbilityRecipe>& InRecipes);
 
 	/**
-	 * Plays the delivery's shared cast effect on every machine, recoloured by the recipe's element.
-	 * Also draws the shape's radius for shapes that have one, which is the only place a player can
-	 * learn how far an Orb reaches.
+	 * Plays the delivery's shared cast effect on every machine, and draws the shape's radius for shapes
+	 * that have one, which is the only place a player can learn how far an Orb reaches.
+	 *
+	 * The element travels as its identity rather than as a colour, so every machine resolves the same
+	 * ruleset row and the flat colours and the gradients that follow all come from that one place.
+	 *
+	 * AbilityName travels as text because only the caster's side holds the recipe it came from: a machine
+	 * receiving a delivery, a shape and an element cannot tell two abilities of the same shape apart, and the
+	 * floating label has to say which one was just cast.
 	 *
 	 * Cosmetic only, and deliberately Unreliable: the server has already decided the outcome by the time
 	 * this runs, so a dropped effect costs a visual and never a rule.
 	 */
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastPlayCastEffect(EDelivery Delivery, EShape Shape, FLinearColor ElementColor,
-		FName ColorParameter, FVector Location, FRotator Rotation);
+	void MulticastPlayCastEffect(EDelivery Delivery, EShape Shape, EElement Element, FVector Location,
+		FRotator Rotation, const FString& AbilityName);
 
 protected:
 	virtual void BeginPlay() override;
@@ -74,6 +81,15 @@ protected:
 	/** Cached per delivery; rebuilt whenever the delivery being cast changes. */
 	UPROPERTY()
 	TObjectPtr<UDeliveryBehavior> CachedDelivery = nullptr;
+
+	/**
+	 * The name this pawn is showing right now, so the next cast can clear it before drawing its own.
+	 *
+	 * Per machine, because each machine spawns its own label off the same multicast and there is nothing here
+	 * for them to agree on. Weak, because the label destroys itself on its own lifetime and this must not be
+	 * the thing keeping a dead component alive.
+	 */
+	TWeakObjectPtr<UNiagaraComponent> ActiveAbilityText;
 
 	/**
 	 * Server world time at which each slot is usable again, parallel to Recipes.
