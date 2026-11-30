@@ -36,9 +36,15 @@ from recipe_schema import ATOM_KEYS, ELEMENT_STATUS, ELEMENTS, SHAPES
 HERE = Path(__file__).parent
 LEXICON = HERE / "recipe_vocab.json"
 
-# Nouns the game's own phrase book dresses in the spiked form: "fireblast" -> Form="Spiked". Spelled
+# Nouns the game's own phrase book dresses in the pointed form: "fireblast" -> Form="Pointed". Spelled
 # out rather than folded into the lexicon so the reason is visible.
 POINTED_EXTRA = {"blast", "blasts"}
+
+# Adjectives that name the form on their own: "pointed fireball" is the same request as "fire knife", and
+# the form head has to have seen the word to answer it. Before this list the corpus contained "spiked"
+# only by accident, as a trigram neighbour of "spike", and no "pointed" at all - which is why
+# "pointed fireball" came back refused on the live service.
+FORM_ADJECTIVES = ["pointed", "pointy", "spiked", "spiky", "barbed", "bladed", "jagged", "sharpened"]
 
 # One natural reading per atom. Bare lexicon words are used as well, so the corpus carries both a
 # grammatical and a telegraphic register ("deals damage" and "cone fire damage burn").
@@ -200,7 +206,7 @@ def cue_pool(lexicon: "Lexicon", atom: str) -> list[tuple[str, bool]]:
 
 def compose(element_word: str, shape_word: str | None, noun: str,
             required_cues: list[tuple[str, bool]], optional_cues: list[tuple[str, bool]],
-            rng: random.Random) -> str:
+            rng: random.Random, keep: tuple[str, ...] = ()) -> str:
     """One sentence built from the label's own parts, never around them.
 
     The first version chose among templates, and most templates dropped the clause - so five rows in
@@ -246,6 +252,11 @@ def compose(element_word: str, shape_word: str | None, noun: str,
         # middle of a phrase and missed it when it led one.
         options.append(f"{shape_word} {element_word}" + (f" {everything}" if everything else ""))
         options.append(f"{shape_word} {element_word} {noun}" + (f" {everything}" if everything else ""))
+        # The other order, which the first version never wrote: a player says "ice orb" far more often
+        # than "orb ice", and with only the shape-led order in training both phrases were answered as
+        # if the model had never seen the words - "ice orb" came back refused on the adjective model.
+        options.append(f"{element_word} {shape_word}" + (f" {everything}" if everything else ""))
+        options.append(f"{element_word} {shape_word} {noun}" + (f" {everything}" if everything else ""))
 
     # A required cue that no option carries cannot be represented, so it is never generated silently
     # without it: the filter drops every option that lacks one, and `or options` only covers the
@@ -254,6 +265,12 @@ def compose(element_word: str, shape_word: str | None, noun: str,
         options = [option for option in options
                    if all(text in option for text, _ in required_cues)] or options
 
+    # A word the label depends on must survive the rewrite. The bare shape-led options below drop the
+    # noun, so a "ice cone knife" row (Form Pointed, named by the noun) could be rendered as "ice cone"
+    # - which taught the model to answer "ice cone", a sentence that names no form, with Pointed.
+    if keep:
+        options = [option for option in options if all(word in option for word in keep)] or options
+
     return " ".join(rng.choice(options).split())
 
 
@@ -261,6 +278,7 @@ def make_positive(lexicon: Lexicon, rng: random.Random) -> dict:
     element = rng.choice(ELEMENTS)
     shape = "SINGLE"
     shape_word = None
+    adjective = None
 
     # Self-buffs are the one family with no noun and no element: "haste", "turn invisible". The
     # ruleset carries both as phrase-book rows, so the service has to compose them for phrasings the
@@ -308,16 +326,36 @@ def make_positive(lexicon: Lexicon, rng: random.Random) -> dict:
         # would make the shape head unlearnable for the whole self-delivery family.
         shape = "ORB"
     else:
-        if rng.random() < 0.45:
-            noun = next_word("form-noun", lexicon.form_nouns)
-        else:
-            noun = next_word("neutral-noun", lexicon.neutral_nouns)
         delivery = "PROJECTILE"
         atoms = offensive_atoms(element, rng)
-        form = "Pointed" if noun in lexicon.form_nouns or noun in POINTED_EXTRA else None
+        # Label first, sentence second - the rule the whole file follows. Picking the noun first and
+        # deriving the label from it let the adjective rows push Pointed to 60% of every projectile
+        # row, and that prior is strong enough for the form head to answer "Pointed" on a sentence
+        # that names no form at all: "fireball" came back pointed on the first adjective retrain.
+        form = "Pointed" if rng.random() < 0.45 else None
+        adjective = None
+        if form:
+            # Two ways to name it. A form noun ("fire knife") or an adjective carrying the form on
+            # its own ("pointed fireball"), which is the phrasing the service was refusing. The
+            # adjective takes a neutral noun so the adjective is the only thing naming the form:
+            # "pointed knife" would teach nothing that "fire knife" does not already teach.
+            if rng.random() < 0.4:
+                adjective = next_word("form-adjective", FORM_ADJECTIVES)
+                noun = next_word("neutral-noun", lexicon.neutral_nouns)
+            else:
+                noun = next_word("form-noun", lexicon.form_nouns)
+        else:
+            # No form means no word for one: a neutral noun and never an adjective, or the label
+            # would contradict the sentence it was written into. The exception is the two nouns the
+            # game's own phrase book already dresses in the pointed form ("fireblast" -> Form
+            # Pointed), so a blast is never the ordinary look even though it reads as a neutral noun.
+            noun = next_word("neutral-noun", lexicon.neutral_nouns)
+            if noun in POINTED_EXTRA:
+                form = "Pointed"
         # A shape the sentence never names is a shape the model cannot learn. Only widen the shape
-        # when a shape word is actually going to appear; otherwise the answer is the ordinary one.
-        if rng.random() < 0.35:
+        # when a shape word is actually going to appear, and never beside an adjective, because
+        # "cone pointed fire ball" is not a sentence a player types.
+        if rng.random() < 0.35 and not adjective:
             shape = rng.choice(["CONE", "ORB"])
             shape_word = next_word(f"shape:{shape}", lexicon.shape_words(shape))
 
@@ -335,7 +373,18 @@ def make_positive(lexicon: Lexicon, rng: random.Random) -> dict:
 
     element_words = lexicon.elements(element)
     element_word = next_word(f"element:{element}", element_words) if element_words else ""
-    text = compose(element_word, shape_word, noun, required_cues, optional_cues, rng)
+    # The adjective rides in front of the element, so the sentence reads "pointed fire ball" and the
+    # glued option below turns it into "pointed fireball". With no element word it rides on the noun,
+    # because a form label on a sentence that never says it is a label the corpus invented.
+    if adjective:
+        if element_word:
+            element_word = f"{adjective} {element_word}"
+        else:
+            noun = f"{adjective} {noun}"
+    # Adjective rows need no guard: the adjective sits inside the element word, so every option carries
+    # it. A form noun does, because the bare shape-led options drop the noun that names the form.
+    keep = (noun,) if form and not adjective else ()
+    text = compose(element_word, shape_word, noun, required_cues, optional_cues, rng, keep=keep)
     if not text:
         text = noun
 
