@@ -8,6 +8,7 @@
 #if WITH_EDITOR
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Modules/ModuleManager.h"
+#include "UObject/Package.h"
 #include "UObject/UnrealType.h"
 #endif
 
@@ -39,6 +40,28 @@ namespace
 				Target.Add(Entry);
 			}
 		}
+	}
+
+	/**
+	 * Copies a Niagara colour-curve interface into the ramp a row authors.
+	 *
+	 * FLinearColorRamp keeps its four curves private and hands them out only as curve-edit info, which is the one way
+	 * to reach them from code. Four bare FRichCurve members on the row would compile but draw as four curve rows
+	 * instead of the gradient widget, so the ramp is what the row stores and this is how it gets filled.
+	 */
+	void CopyCurveInterfaceIntoRamp(const UNiagaraDataInterfaceColorCurve& Source, FLinearColorRamp& Ramp)
+	{
+		TArray<FRichCurveEditInfo> Channels = Ramp.GetCurves();
+		if (Channels.Num() != 4)
+		{
+			return;
+		}
+
+		// Red, green, blue, alpha - the order FLinearColorRamp::GetCurves() emits.
+		*static_cast<FRichCurve*>(Channels[0].CurveToEdit) = Source.RedCurve;
+		*static_cast<FRichCurve*>(Channels[1].CurveToEdit) = Source.GreenCurve;
+		*static_cast<FRichCurve*>(Channels[2].CurveToEdit) = Source.BlueCurve;
+		*static_cast<FRichCurve*>(Channels[3].CurveToEdit) = Source.AlphaCurve;
 	}
 }
 
@@ -124,9 +147,54 @@ void UElementDefinition::CopyColorCurvesFromSystem()
 		}
 
 		Modify();
-		Entry.Curve = DuplicateObject<UNiagaraDataInterfaceColorCurve>(Source, this);
+		CopyCurveInterfaceIntoRamp(*Source, Entry.Gradient);
 	}
 }
+
+#if WITH_EDITOR
+void UElementDefinition::PostLoad()
+{
+	Super::PostLoad();
+
+	// Rows used to hold a Niagara colour-curve data interface object rather than a gradient, so an asset authored
+	// under the old shape still carries its keys inside the interface. They move across on the first load and the
+	// reference is dropped, which is why the rewrite costs no authored curve data.
+	bool bMigrated = false;
+
+	int32 LegacyRows = 0;
+	for (const FElementColorCurve& Entry : ColorCurves)
+	{
+		if (Entry.Curve)
+		{
+			++LegacyRows;
+		}
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("ElementDefinition %s: %d colour-curve rows, %d still on the legacy interface."),
+		*GetName(), ColorCurves.Num(), LegacyRows);
+
+	for (FElementColorCurve& Entry : ColorCurves)
+	{
+		if (!Entry.Curve || !Entry.Gradient.IsEmpty())
+		{
+			continue;
+		}
+
+		UE_LOG(LogTemp, Display, TEXT("  migrating %s: red keys %d, alpha keys %d, gradient empty %d"),
+			*Entry.Parameter.ToString(), Entry.Curve->RedCurve.GetNumKeys(),
+			Entry.Curve->AlphaCurve.GetNumKeys(), Entry.Gradient.IsEmpty() ? 1 : 0);
+
+		CopyCurveInterfaceIntoRamp(*Entry.Curve, Entry.Gradient);
+		Entry.Curve = nullptr;
+		bMigrated = true;
+	}
+
+	if (bMigrated)
+	{
+		MarkPackageDirty();
+	}
+}
+#endif
 
 void UElementDefinition::SyncMissingEntriesFromOtherElements()
 {

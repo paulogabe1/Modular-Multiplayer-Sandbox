@@ -8,6 +8,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "Abilities/RecipeTypes.h"
+#include "Curves/LinearColorRamp.h"
 #include "RecipeDefinitions.generated.h"
 
 class UMaterialInterface;
@@ -17,7 +18,7 @@ class USoundBase;
 
 /**
  * One flat colour an element paints, paired with the Niagara user parameter that receives it. Same shape as
- * FElementColorCurve, so a colour and a gradient are authored the same way: name the parameter, supply the value.
+ * FElementMaterialParameter, so a colour and a material are authored the same way: name the parameter, supply the value.
  */
 USTRUCT(BlueprintType)
 struct FElementColorParameter
@@ -53,23 +54,35 @@ struct FElementMaterialParameter
 /**
  * One gradient an element owns, paired with the colour-curve parameter that samples it.
  *
- * The curve is an object rather than a value, because that is how Niagara addresses a colour curve: the parameter
- * holds the data interface itself, which is what the component hands over as an override.
+ * The curve is stored as a colour ramp, not as a value: a ramp is the one type the Details panel draws as a gradient
+ * with draggable colour stops, so a row says what it does on its own. Niagara addresses a colour curve by data
+ * interface, so the runtime path builds that interface out of the ramp rather than the asset storing one.
+ *
+ * Deliberately a plain USTRUCT rather than a BlueprintType one: UHT refuses a curve-holding member inside anything
+ * Blueprint-exposed, which is the same reason UNiagaraDataInterfaceColorCurve is declared plain.
  */
-USTRUCT(BlueprintType)
+USTRUCT()
 struct FElementColorCurve
 {
 	GENERATED_BODY()
 
 	/** The Niagara user parameter this curve drives, e.g. User.FallingEmberColor. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	UPROPERTY(EditAnywhere)
 	FName Parameter = NAME_None;
 
 	/**
-	 * An entry with no curve assigned means "this element does not touch the parameter", so the system keeps whatever
+	 * An empty ramp means "this element does not touch the parameter", so the system keeps whatever
 	 * the effect was authored with rather than being repainted with element data.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	UPROPERTY(EditAnywhere)
+	FLinearColorRamp Gradient;
+
+	/**
+	 * Nothing writes this any more. It is the property this row used to store - a Niagara colour-curve data interface
+	 * object, which the Details panel could only offer as a dropdown of subobjects - kept under its original name so
+	 * existing assets still deserialize, and emptied into Gradient by PostLoad the first time they load.
+	 */
+	UPROPERTY()
 	TObjectPtr<UNiagaraDataInterfaceColorCurve> Curve = nullptr;
 };
 
@@ -118,9 +131,10 @@ public:
 	 * The curves themselves, owned by this element asset.
 	 *
 	 * A gradient cannot travel as a colour, so a system that wants one per element reads it from a colour-curve
-	 * parameter, and this is where the curve that lands there is authored. CopyColorCurvesFromSystem seeds them.
+	 * parameter, and this is where the gradient that lands there is authored. CopyColorCurvesFromSystem seeds them
+	 * from CurveSourceSystem. Not Blueprint-read because FElementColorCurve carries a ramp.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	UPROPERTY(EditAnywhere, Category = "VFX")
 	TArray<FElementColorCurve> ColorCurves;
 
 	/** The system this element authors its colours against - normally the system the signature colour drives. */
@@ -157,6 +171,11 @@ public:
 	 * and no row can be written half-qualified. None stays None: an entry with no name paints nothing.
 	 */
 	static FName QualifyParameterName(FName AuthoredName);
+
+#if WITH_EDITOR
+	/** Moves any row still holding a colour-curve data interface object into its gradient. */
+	virtual void PostLoad() override;
+#endif
 
 	/**
 	 * The name every element's signature colour is written to, qualified already.
