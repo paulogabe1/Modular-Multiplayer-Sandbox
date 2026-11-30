@@ -46,6 +46,12 @@ POINTED_EXTRA = {"blast", "blasts"}
 # "pointed fireball" came back refused on the live service.
 FORM_ADJECTIVES = ["pointed", "pointy", "spiked", "spiky", "barbed", "bladed", "jagged", "sharpened"]
 
+# The words whose shape answer is already SINGLE today even though they also sit in the ORB shape list,
+# so the block below may label them SINGLE without contradicting the shape head: "ball" is the ordinary
+# single projectile in the game's own phrase book, and it is the word the element asymmetry showed up on
+# ("water ball" answered, "ice ball" refused).
+BARE_PAIR_SHAPED_SINGLE = {"ball", "balls"}
+
 # One natural reading per atom. Bare lexicon words are used as well, so the corpus carries both a
 # grammatical and a telegraphic register ("deals damage" and "cone fire damage burn").
 CLAUSES = {
@@ -399,6 +405,59 @@ def make_positive(lexicon: Lexicon, rng: random.Random) -> dict:
     }
 
 
+def bare_pair_nouns(lexicon: Lexicon) -> list[str]:
+    """The neutral nouns a bare `{element} {noun}` row may carry, one fixed label each.
+
+    Four words are left out because a fixed label would contradict what the corpus already teaches:
+    a multi-word noun never forms a two-word phrase, a `POINTED_EXTRA` noun ("blast") is dressed in the
+    pointed form by the game's own phrase book, and an ORB/CONE shape word is already labelled by its
+    shape wherever it appears - labelling "orb" SINGLE here would make the shape head answer two ways
+    for one word. `BARE_PAIR_SHAPED_SINGLE` is the documented exception.
+    """
+    shaped = set(lexicon.shape_words("CONE")) | set(lexicon.shape_words("ORB"))
+    nouns: list[str] = []
+    for noun in lexicon.neutral_nouns:
+        if noun in nouns or " " in noun or noun in POINTED_EXTRA:
+            continue
+        if noun in shaped and noun not in BARE_PAIR_SHAPED_SINGLE:
+            continue
+        nouns.append(noun)
+    return nouns
+
+
+def make_bare_pairs(lexicon: Lexicon) -> list[dict]:
+    """Every element word against every eligible neutral noun, with ONE label for the whole family.
+
+    A bare phrase names a shape and a damage ability and nothing else, so the label cannot depend on
+    which element was swapped in. It did: on the live service `water ball` and `fire ball` answered but
+    `ice ball` was refused, because the atoms head scored DAMAGE at 0.465 for ICE against the 0.5 floor
+    while WATER reached 0.980. The element head was right in all three cases - only the effect list moved
+    with the element, which is exactly the inconsistency a player reads as a bug.
+
+    So these rows are generated deterministically (no rng, no clauses, spaced only: the encoder splits
+    compounds, so "iceball" encodes to the same tokens as "ice ball") and are written BEFORE the sampled
+    positives, so the canonical reading wins the sentence de-duplication instead of losing to a random
+    sampled label.
+    """
+    rows: list[dict] = []
+    nouns = bare_pair_nouns(lexicon)
+    for element in ELEMENTS:
+        for element_word in lexicon.elements(element):
+            for noun in nouns:
+                if element_word == noun:
+                    continue
+                rows.append({
+                    "text": f"{element_word} {noun}",
+                    "support": 1,
+                    "element": element,
+                    "delivery": "PROJECTILE",
+                    "shape": "SINGLE",
+                    "form": None,
+                    "atoms": ["DAMAGE"],
+                })
+    return rows
+
+
 def make_negative(lexicon: Lexicon, rng: random.Random) -> dict:
     """A phrase that names no ability. Support 0 with every other field empty."""
     style = rng.random()
@@ -437,7 +496,9 @@ def main() -> None:
 
     lexicon = Lexicon(LEXICON)
     rng = random.Random(args.seed)
-    rows = [make_positive(lexicon, rng) for _ in range(args.positives)]
+    bare_pairs = make_bare_pairs(lexicon)
+    rows = list(bare_pairs)
+    rows += [make_positive(lexicon, rng) for _ in range(args.positives)]
     rows += [make_negative(lexicon, rng) for _ in range(args.negatives)]
     rng.shuffle(rows)
 
@@ -467,6 +528,9 @@ def main() -> None:
             label_counts[atom] = label_counts.get(atom, 0) + 1
 
     print(f"rows     : {len(unique)} unique ({len(train_rows)} train / {len(valid_rows)} valid)")
+    bare_texts = {row["text"] for row in bare_pairs}
+    print(f"bare     : {len(bare_pairs)} generated, {sum(1 for r in unique if r['text'] in bare_texts)} survived "
+          f"de-duplication ({len(bare_pair_nouns(lexicon))} nouns x element words)")
     print("labels   : " + ", ".join(f"{key}={value}" for key, value in sorted(label_counts.items())))
     words = sorted({word for row in unique for word in row["text"].split()})
     print(f"words    : {len(words)} distinct surface forms")
