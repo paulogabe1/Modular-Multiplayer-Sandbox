@@ -22,6 +22,18 @@
 
 namespace
 {
+	/** The four curves a colour-curve interface holds, by the property names the interface declares them under. */
+	const TArray<FName>& GetColorCurveNames()
+	{
+		static const TArray<FName> Names = {
+			GET_MEMBER_NAME_CHECKED(UNiagaraDataInterfaceColorCurve, RedCurve),
+			GET_MEMBER_NAME_CHECKED(UNiagaraDataInterfaceColorCurve, GreenCurve),
+			GET_MEMBER_NAME_CHECKED(UNiagaraDataInterfaceColorCurve, BlueCurve),
+			GET_MEMBER_NAME_CHECKED(UNiagaraDataInterfaceColorCurve, AlphaCurve)
+		};
+		return Names;
+	}
+
 	/**
 	 * Exposes a row's colour-curve interface as the four curves SColorGradientEditor edits.
 	 *
@@ -240,10 +252,10 @@ void FElementColorCurveCustomization::CustomizeHeader(TSharedRef<IPropertyHandle
 			.Value(this, &FElementColorCurveCustomization::IsShowingGradient)
 			+ SSegmentedControl<bool>::Slot(false)
 			.Text(LOCTEXT("CurvesLabel", "Curves"))
-			.ToolTip(LOCTEXT("CurvesToolTip", "Edit the red, green, blue and alpha curves."))
+			.ToolTip(LOCTEXT("CurvesToolTip", "Show the red, green, blue and alpha curves."))
 			+ SSegmentedControl<bool>::Slot(true)
 			.Text(LOCTEXT("GradientLabel", "Gradient"))
-			.ToolTip(LOCTEXT("GradientToolTip", "Edit the same four curves as a colour gradient."))
+			.ToolTip(LOCTEXT("GradientToolTip", "Show the same four curves as a colour gradient."))
 		];
 }
 
@@ -260,33 +272,6 @@ void FElementColorCurveCustomization::CustomizeChildren(TSharedRef<IPropertyHand
 	TSharedPtr<IPropertyHandle> CurveHandle = StructPropertyHandle->GetChildHandle(
 		GET_MEMBER_NAME_CHECKED(FElementColorCurve, Curve));
 
-	if (!IsShowingGradient())
-	{
-		// A property-type layout replaces the whole child list: DetailPropertyRow only builds rows from this builder
-		// and never falls back to walking the struct's own properties, so anything not added here is invisible.
-		// Adding the interface's handles by index reproduces exactly what the panel generated before this
-		// customization existed - the four colour curves, plus the interface's LUT settings.
-		uint32 NumCurveChildren = 0;
-		if (CurveHandle.IsValid() && CurveHandle->GetNumChildren(NumCurveChildren) == FPropertyAccess::Success
-			&& NumCurveChildren > 0)
-		{
-			for (uint32 ChildIndex = 0; ChildIndex < NumCurveChildren; ++ChildIndex)
-			{
-				if (TSharedPtr<IPropertyHandle> ChildHandle = CurveHandle->GetChildHandle(ChildIndex))
-				{
-					StructBuilder.AddProperty(ChildHandle.ToSharedRef());
-				}
-			}
-		}
-		else if (CurveHandle.IsValid())
-		{
-			// No interface assigned yet: show the object row so the property can still be set.
-			StructBuilder.AddProperty(CurveHandle.ToSharedRef());
-		}
-
-		return;
-	}
-
 	UObject* CurveObject = nullptr;
 	if (CurveHandle.IsValid())
 	{
@@ -299,8 +284,33 @@ void FElementColorCurveCustomization::CustomizeChildren(TSharedRef<IPropertyHand
 	}
 
 	UNiagaraDataInterfaceColorCurve* CurveInterface = Cast<UNiagaraDataInterfaceColorCurve>(CurveObject);
-	if (!CurveInterface || !CurveInterface->RedCurve.GetNumKeys() && !CurveInterface->GreenCurve.GetNumKeys()
-		&& !CurveInterface->BlueCurve.GetNumKeys() && !CurveInterface->AlphaCurve.GetNumKeys())
+
+	// Curves mode: the interface's own four curve rows are the editor. They are added by name because a property-type
+	// layout owns the complete child list - the panel builds rows only from this builder and never falls back to the
+	// struct's own properties, so a row that is not added here cannot appear.
+	if (!IsShowingGradient())
+	{
+		if (!CurveInterface)
+		{
+			if (CurveHandle.IsValid())
+			{
+				StructBuilder.AddProperty(CurveHandle.ToSharedRef());
+			}
+			return;
+		}
+
+		for (const FName& CurveName : GetColorCurveNames())
+		{
+			if (TSharedPtr<IPropertyHandle> CurveRowHandle = CurveHandle->GetChildHandle(CurveName))
+			{
+				StructBuilder.AddProperty(CurveRowHandle.ToSharedRef());
+			}
+		}
+
+		return;
+	}
+
+	if (!CurveInterface)
 	{
 		// Nothing to draw a gradient from. Say so instead of showing an empty strip that looks editable.
 		StructBuilder.AddCustomRow(LOCTEXT("NoCurveSearch", "Gradient"))
@@ -312,17 +322,21 @@ void FElementColorCurveCustomization::CustomizeChildren(TSharedRef<IPropertyHand
 		return;
 	}
 
-	// The whole interface is replaced by the gradient here: its raw curves and LUT settings would be a second,
-	// contradictory view of the same data. Hiding the parent handle alone does not hide rows built from its children.
-	CurveHandle->MarkHiddenByCustomization();
-	uint32 NumChildren = 0;
-	if (CurveHandle->GetNumChildren(NumChildren) == FPropertyAccess::Success)
+	// The whole interface is replaced by the gradient here: its raw curves would be a second, contradictory view of the
+	// same data. Hiding the parent handle alone does not hide rows built from its children.
+	if (CurveHandle.IsValid())
 	{
-		for (uint32 ChildIndex = 0; ChildIndex < NumChildren; ++ChildIndex)
+		CurveHandle->MarkHiddenByCustomization();
+
+		uint32 NumChildren = 0;
+		if (CurveHandle->GetNumChildren(NumChildren) == FPropertyAccess::Success)
 		{
-			if (TSharedPtr<IPropertyHandle> ChildHandle = CurveHandle->GetChildHandle(ChildIndex))
+			for (uint32 ChildIndex = 0; ChildIndex < NumChildren; ++ChildIndex)
 			{
-				ChildHandle->MarkHiddenByCustomization();
+				if (TSharedPtr<IPropertyHandle> ChildHandle = CurveHandle->GetChildHandle(ChildIndex))
+				{
+					ChildHandle->MarkHiddenByCustomization();
+				}
 			}
 		}
 	}
@@ -332,7 +346,7 @@ void FElementColorCurveCustomization::CustomizeChildren(TSharedRef<IPropertyHand
 	CurveOwner = Owner;
 
 	TSharedPtr<SColorGradientEditor> GradientEditor;
-	StructBuilder.AddCustomRow(LOCTEXT("GradientSearch", "Gradient"))
+	StructBuilder.AddCustomRow(LOCTEXT("GradientRowSearch", "Gradient"))
 		.WholeRowContent()
 		[
 			SNew(SBox)
