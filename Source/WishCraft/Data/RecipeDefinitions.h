@@ -73,6 +73,14 @@ struct FElementColorCurve
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Instanced)
 	TObjectPtr<UNiagaraDataInterfaceColorCurve> Curve = nullptr;
+
+	/**
+	 * Which view the row draws in the Details panel: a gradient strip over the four curves, or the curves themselves.
+	 *
+	 * Deliberately not a UPROPERTY. It is presentation state, so it is never saved and flicking it cannot dirty the
+	 * asset; the row's details customization owns it in memory, and a reload starts back on the gradient.
+	 */
+	bool bShowGradient = true;
 };
 
 /**

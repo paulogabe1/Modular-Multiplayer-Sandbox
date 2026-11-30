@@ -14,13 +14,16 @@ public class WishCraft : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
-			"AIModule",
-			"StateTreeModule",
-			"GameplayStateTreeModule",
-			"UMG",
-			"Slate",
-			// Attach-to-socket ability effects are spawned from C++, so the runtime module is needed here.
-			"Niagara"
+				"AIModule",
+				"StateTreeModule",
+				"GameplayStateTreeModule",
+				"UMG",
+				"Slate",
+				// Slate is only a private consumer of SlateCore, so the widget classes the element colour-curve
+				// row instantiates (SWidget, SImage, SColorGradientEditor's SlateCore base) need it declared here.
+				"SlateCore",
+				// Attach-to-socket ability effects are spawned from C++, so the runtime module is needed here.
+				"Niagara"
 		});
 
 			PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "Json",
@@ -31,6 +34,14 @@ public class WishCraft : ModuleRules
 				// UElementDefinition::SyncMissingEntriesFromOtherElements reads every element asset in the project
 				// from the asset registry, which is its own module rather than part of Engine.
 				"AssetRegistry" });
+
+		// The element colour-curve row draws the Curves / Gradient switch that Niagara's own editor draws, which needs
+		// the details panel (PropertyEditor) and SColorGradientEditor (UnrealEd). Editor builds only: a packaged game
+		// has no details panel, and its WITH_EDITOR code is compiled out.
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "PropertyEditor", "UnrealEd" });
+		}
 
 		PublicIncludePaths.AddRange(new string[] {
 			"WishCraft",
