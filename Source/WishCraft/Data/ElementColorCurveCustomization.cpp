@@ -262,7 +262,28 @@ void FElementColorCurveCustomization::CustomizeChildren(TSharedRef<IPropertyHand
 
 	if (!IsShowingGradient())
 	{
-		// The interface's own four curve rows are the editor in this mode, so they stay exactly as they are.
+		// A property-type layout replaces the whole child list: DetailPropertyRow only builds rows from this builder
+		// and never falls back to walking the struct's own properties, so anything not added here is invisible.
+		// Adding the interface's handles by index reproduces exactly what the panel generated before this
+		// customization existed - the four colour curves, plus the interface's LUT settings.
+		uint32 NumCurveChildren = 0;
+		if (CurveHandle.IsValid() && CurveHandle->GetNumChildren(NumCurveChildren) == FPropertyAccess::Success
+			&& NumCurveChildren > 0)
+		{
+			for (uint32 ChildIndex = 0; ChildIndex < NumCurveChildren; ++ChildIndex)
+			{
+				if (TSharedPtr<IPropertyHandle> ChildHandle = CurveHandle->GetChildHandle(ChildIndex))
+				{
+					StructBuilder.AddProperty(ChildHandle.ToSharedRef());
+				}
+			}
+		}
+		else if (CurveHandle.IsValid())
+		{
+			// No interface assigned yet: show the object row so the property can still be set.
+			StructBuilder.AddProperty(CurveHandle.ToSharedRef());
+		}
+
 		return;
 	}
 
