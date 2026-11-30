@@ -6,8 +6,9 @@ Every closed set here is copied from the game, not from memory of the game:
   `Source/WishCraft/Core/WishCraftPlayerController.cpp`. Those arrays are the only values the
   parser accepts, and a value with no label there is a value the model cannot ask for.
 * the status template names are the keys of `DA_Ruleset.Statuses`.
-* the one form is the `Form` of `DA_RecipeCosmetics.DeliveryForms[0]` ("Spiked"), which carries
-  the alias "Pointed" - so "Pointed" is the word the service says and "Spiked" is the row it lands on.
+* the one form is the `Form` of `DA_RecipeCosmetics.DeliveryForms[0]` ("Pointed"). That row name and
+  the word the service says are the same string on purpose: `FindBody` matches `Form` exactly, so a
+  second spelling on either side is a row that silently never gets picked.
 
 The point of keeping this in one file is that a label added to the game and not added here is a
 silent gap: the model can never emit it, and `--check-labels` in `train_recipes.py` fails instead of
@@ -26,9 +27,9 @@ from dataclasses import dataclass
 ELEMENTS = ["NONE", "FIRE", "WATER", "ICE"]
 DELIVERIES = ["PROJECTILE", "SELF"]
 SHAPES = ["SINGLE", "CONE", "ORB"]
-# None is the delivery's ordinary look; "Pointed" is the alias the cosmetics asset carries for its
-# "Spiked" row. Kept at two entries on purpose: a form the cosmetics asset has no row for silently
-# falls back to the ordinary look, so emitting one would be a lie with a visible cost and no error.
+# None is the delivery's ordinary look; "Pointed" is the row name on DA_RecipeCosmetics.DeliveryForms.
+# Kept at two entries on purpose: a form the cosmetics asset has no row for silently falls back to the
+# ordinary look, so emitting one would be a lie with a visible cost and no error.
 FORMS = [None, "Pointed"]
 
 STATUS_TEMPLATES = ["Burn", "Slow", "Wet", "Poison"]
