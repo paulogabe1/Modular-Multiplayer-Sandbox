@@ -43,25 +43,23 @@ namespace
 	}
 
 	/**
-	 * Copies a Niagara colour-curve interface into the ramp a row authors.
+	 * Copies a ramp back into the Niagara colour-curve interface a parameter holds.
 	 *
 	 * FLinearColorRamp keeps its four curves private and hands them out only as curve-edit info, which is the one way
-	 * to reach them from code. Four bare FRichCurve members on the row would compile but draw as four curve rows
-	 * instead of the gradient widget, so the ramp is what the row stores and this is how it gets filled.
+	 * to read them from code. Red, green, blue, alpha is the order they come out in.
 	 */
-	void CopyCurveInterfaceIntoRamp(const UNiagaraDataInterfaceColorCurve& Source, FLinearColorRamp& Ramp)
+	void CopyRampIntoCurveInterface(const FLinearColorRamp& Ramp, UNiagaraDataInterfaceColorCurve& Destination)
 	{
-		TArray<FRichCurveEditInfo> Channels = Ramp.GetCurves();
+		const TArray<FRichCurveEditInfoConst> Channels = Ramp.GetCurves();
 		if (Channels.Num() != 4)
 		{
 			return;
 		}
 
-		// Red, green, blue, alpha - the order FLinearColorRamp::GetCurves() emits.
-		*static_cast<FRichCurve*>(Channels[0].CurveToEdit) = Source.RedCurve;
-		*static_cast<FRichCurve*>(Channels[1].CurveToEdit) = Source.GreenCurve;
-		*static_cast<FRichCurve*>(Channels[2].CurveToEdit) = Source.BlueCurve;
-		*static_cast<FRichCurve*>(Channels[3].CurveToEdit) = Source.AlphaCurve;
+		Destination.RedCurve = *static_cast<const FRichCurve*>(Channels[0].CurveToEdit);
+		Destination.GreenCurve = *static_cast<const FRichCurve*>(Channels[1].CurveToEdit);
+		Destination.BlueCurve = *static_cast<const FRichCurve*>(Channels[2].CurveToEdit);
+		Destination.AlphaCurve = *static_cast<const FRichCurve*>(Channels[3].CurveToEdit);
 	}
 }
 
@@ -147,7 +145,7 @@ void UElementDefinition::CopyColorCurvesFromSystem()
 		}
 
 		Modify();
-		CopyCurveInterfaceIntoRamp(*Source, Entry.Gradient);
+		Entry.Curve = DuplicateObject<UNiagaraDataInterfaceColorCurve>(Source, this);
 	}
 }
 
@@ -156,40 +154,27 @@ void UElementDefinition::PostLoad()
 {
 	Super::PostLoad();
 
-	// Rows used to hold a Niagara colour-curve data interface object rather than a gradient, so an asset authored
-	// under the old shape still carries its keys inside the interface. They move across on the first load and the
-	// reference is dropped, which is why the rewrite costs no authored curve data.
-	bool bMigrated = false;
-
-	int32 LegacyRows = 0;
-	for (const FElementColorCurve& Entry : ColorCurves)
-	{
-		if (Entry.Curve)
-		{
-			++LegacyRows;
-		}
-	}
-
-	UE_LOG(LogTemp, Display, TEXT("ElementDefinition %s: %d colour-curve rows, %d still on the legacy interface."),
-		*GetName(), ColorCurves.Num(), LegacyRows);
-
+	// Rows store the data interface Niagara addresses the parameter by, but for a while they stored a gradient
+	// instead. An asset saved in that window still carries its keys in the ramp, so the interface is rebuilt from
+	// it here - which is why the round trip costs no authored curve data.
+	int32 RebuiltRows = 0;
 	for (FElementColorCurve& Entry : ColorCurves)
 	{
-		if (!Entry.Curve || !Entry.Gradient.IsEmpty())
+		if (Entry.Curve || Entry.Gradient.IsEmpty())
 		{
 			continue;
 		}
 
-		UE_LOG(LogTemp, Display, TEXT("  migrating %s: red keys %d, alpha keys %d, gradient empty %d"),
-			*Entry.Parameter.ToString(), Entry.Curve->RedCurve.GetNumKeys(),
-			Entry.Curve->AlphaCurve.GetNumKeys(), Entry.Gradient.IsEmpty() ? 1 : 0);
-
-		CopyCurveInterfaceIntoRamp(*Entry.Curve, Entry.Gradient);
-		Entry.Curve = nullptr;
-		bMigrated = true;
+		UNiagaraDataInterfaceColorCurve* Restored = NewObject<UNiagaraDataInterfaceColorCurve>(this);
+		CopyRampIntoCurveInterface(Entry.Gradient, *Restored);
+		Entry.Curve = Restored;
+		++RebuiltRows;
 	}
 
-	if (bMigrated)
+	UE_LOG(LogTemp, Display, TEXT("ElementDefinition %s: %d colour-curve rows, %d rebuilt from a stored gradient."),
+		*GetName(), ColorCurves.Num(), RebuiltRows);
+
+	if (RebuiltRows > 0)
 	{
 		MarkPackageDirty();
 	}

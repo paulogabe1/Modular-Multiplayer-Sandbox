@@ -191,3 +191,4 @@
 {"confidence": 0.9998, "recipe": {"delivery": "PROJECTILE", "effects": [{"template": null, "type": "DAMAGE"}], "element": "NONE", "form": null, "shape": "SINGLE"}, "source": "model", "text": "ikce ball", "ts": "2026-11-30T19:52:43"}
 {"confidence": 0.9895, "recipe": {"delivery": "PROJECTILE", "effects": [{"template": null, "type": "DAMAGE"}], "element": "ICE", "form": null, "shape": "SINGLE"}, "source": "model", "text": "ice ball", "ts": "2026-11-30T19:52:49"}
 {"confidence": 0.9895, "recipe": {"delivery": "PROJECTILE", "effects": [{"template": null, "type": "DAMAGE"}], "element": "ICE", "form": null, "shape": "SINGLE"}, "source": "model", "text": "ice ball", "ts": "2026-11-30T19:55:13"}
+{"confidence": 0.9895, "recipe": {"delivery": "PROJECTILE", "effects": [{"template": null, "type": "DAMAGE"}], "element": "ICE", "form": null, "shape": "SINGLE"}, "source": "model", "text": "ice ball", "ts": "2026-11-30T20:58:57"}

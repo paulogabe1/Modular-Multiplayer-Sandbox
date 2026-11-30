@@ -54,36 +54,33 @@ struct FElementMaterialParameter
 /**
  * One gradient an element owns, paired with the colour-curve parameter that samples it.
  *
- * The curve is stored as a colour ramp, not as a value: a ramp is the one type the Details panel draws as a gradient
- * with draggable colour stops, so a row says what it does on its own. Niagara addresses a colour curve by data
- * interface, so the runtime path builds that interface out of the ramp rather than the asset storing one.
- *
- * Deliberately a plain USTRUCT rather than a BlueprintType one: UHT refuses a curve-holding member inside anything
- * Blueprint-exposed, which is the same reason UNiagaraDataInterfaceColorCurve is declared plain.
+ * The curve is the Niagara data interface itself, because that is what the parameter holds: Niagara addresses a
+ * colour curve by interface, not by value. The property is Instanced, which is what makes the Details panel expand
+ * the interface in place - its red, green, blue and alpha curves are edited on the row - instead of offering a
+ * dropdown of subobjects the way a plain object reference does.
  */
-USTRUCT()
+USTRUCT(BlueprintType)
 struct FElementColorCurve
 {
 	GENERATED_BODY()
 
 	/** The Niagara user parameter this curve drives, e.g. User.FallingEmberColor. */
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName Parameter = NAME_None;
 
 	/**
-	 * An empty ramp means "this element does not touch the parameter", so the system keeps whatever
+	 * An entry with no curve assigned means "this element does not touch the parameter", so the system keeps whatever
 	 * the effect was authored with rather than being repainted with element data.
 	 */
-	UPROPERTY(EditAnywhere)
-	FLinearColorRamp Gradient;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Instanced)
+	TObjectPtr<UNiagaraDataInterfaceColorCurve> Curve = nullptr;
 
 	/**
-	 * Nothing writes this any more. It is the property this row used to store - a Niagara colour-curve data interface
-	 * object, which the Details panel could only offer as a dropdown of subobjects - kept under its original name so
-	 * existing assets still deserialize, and emptied into Gradient by PostLoad the first time they load.
+	 * Nothing writes this any more. It is where the row briefly stored its gradient, kept under its original name so
+	 * assets saved in that shape still deserialize: PostLoad turns it back into Curve the first time they load.
 	 */
 	UPROPERTY()
-	TObjectPtr<UNiagaraDataInterfaceColorCurve> Curve = nullptr;
+	FLinearColorRamp Gradient;
 };
 
 /**
@@ -131,10 +128,9 @@ public:
 	 * The curves themselves, owned by this element asset.
 	 *
 	 * A gradient cannot travel as a colour, so a system that wants one per element reads it from a colour-curve
-	 * parameter, and this is where the gradient that lands there is authored. CopyColorCurvesFromSystem seeds them
-	 * from CurveSourceSystem. Not Blueprint-read because FElementColorCurve carries a ramp.
+	 * parameter, and this is where the curve that lands there is authored. CopyColorCurvesFromSystem seeds them.
 	 */
-	UPROPERTY(EditAnywhere, Category = "VFX")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
 	TArray<FElementColorCurve> ColorCurves;
 
 	/** The system this element authors its colours against - normally the system the signature colour drives. */
@@ -173,7 +169,7 @@ public:
 	static FName QualifyParameterName(FName AuthoredName);
 
 #if WITH_EDITOR
-	/** Moves any row still holding a colour-curve data interface object into its gradient. */
+	/** Rebuilds the colour-curve interface for any row that only carries a gradient. */
 	virtual void PostLoad() override;
 #endif
 
