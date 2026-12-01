@@ -83,6 +83,30 @@ public:
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Intent")
 	FString RecipeServiceURL = TEXT("http://127.0.0.1:8077/rules_recipe");
 
+	/**
+	 * What the editor starts when nothing answers RecipeServiceURL, and stops when the match ends. Editor only:
+	 * a packaged build talks to the URL above and nothing else. A .bat or .cmd is run through cmd, so the launch
+	 * command stays in a script that can still be run by hand. Relative paths resolve against the project
+	 * directory. Empty leaves starting the service to the developer.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Intent")
+	FString RecipeServiceExecutable;
+
+	/** Command line passed to RecipeServiceExecutable. */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Intent")
+	FString RecipeServiceArguments;
+
+	/** Directory RecipeServiceExecutable starts in. Empty means the project directory. */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Intent")
+	FString RecipeServiceWorkingDirectory;
+
+	/**
+	 * Seconds to wait for the service's health probe before giving up. The model imports torch and loads its
+	 * checkpoint at startup, so this is seconds rather than frames.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Intent")
+	float RecipeServiceStartupTimeout = 30.f;
+
 	/** Radius of an Orb shape, in centimetres. */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
 	float OrbRadius = 250.f;
