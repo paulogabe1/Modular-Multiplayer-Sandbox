@@ -70,17 +70,12 @@ struct FElementColorCurve
 	/**
 	 * An entry with no curve assigned means "this element does not touch the parameter", so the system keeps whatever
 	 * the effect was authored with rather than being repainted with element data.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Instanced)
-	TObjectPtr<UNiagaraDataInterfaceColorCurve> Curve = nullptr;
-
-	/**
-	 * Which view the row draws in the Details panel: a gradient strip over the four curves, or the curves themselves.
 	 *
-	 * Deliberately not a UPROPERTY. It is presentation state, so it is never saved and flicking it cannot dirty the
-	 * asset; the row's details customization owns it in memory, and a reload starts back on the gradient.
+	 * AllowEditInlineCustomization makes the details panel run Niagara's own class customization on the inlined
+	 * interface (DetailPropertyRow.cpp), so the row shows Epic's toolbar, Curves / Gradient switch and Advanced settings.
 	 */
-	bool bShowGradient = true;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Instanced, meta = (AllowEditInlineCustomization))
+	TObjectPtr<UNiagaraDataInterfaceColorCurve> Curve = nullptr;
 };
 
 /**
@@ -130,7 +125,7 @@ public:
 	 * A gradient cannot travel as a colour, so a system that wants one per element reads it from a colour-curve
 	 * parameter, and this is where the curve that lands there is authored. CopyColorCurvesFromSystem seeds them.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX", meta = (TitleProperty = "Parameter"))
 	TArray<FElementColorCurve> ColorCurves;
 
 	/** The system this element authors its colours against - normally the system the signature colour drives. */
