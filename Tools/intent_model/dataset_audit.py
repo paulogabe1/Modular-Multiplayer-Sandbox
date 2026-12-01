@@ -1,34 +1,11 @@
 """Audit the intent corpus for rows whose text cannot determine their own label.
 
-A label the sentence does not express is unlearnable noise: the same words are asked to
-mean two different things, so no rule and no model can be scored fairly on them. The
-generator's own doctrine already says this (see the comment above `param_single`'s
-`s.tokens = [name]`), but nothing enforced it, and two defects slipped through:
+A label the sentence does not express is unlearnable noise: the same words carry two answers, so no
+rule and no model can be scored fairly on them. Two defects did that -- a bucketless family claiming
+a bucket its renderer never prints, and one surface form emitted for both `lower` and `much_lower`.
 
-1. **Unexpressed buckets.** `prepare()` has no branch for ten families, so they fall
-   through to
-
-       return sample_factory(rng, mentioned_count=rng.choice([0, 1]))
-
-   and `sample()` turns `mentioned_count=1` into one random (token, parameter) pair driven
-   to a bucket drawn from `BUCKET_WEIGHTS`. None of those ten renderers prints an intensity
-   word -- each builds its sentence from `s.words[n]` and fixed frame text only -- so when
-   the draw lands on a non-default bucket the label asserts something the sentence has no
-   way to say. Roughly one live row in five was affected.
-
-2. **One frame, two buckets.** `_param_single_sentence`'s else-branch emitted identical
-   wording for `lower` and `much_lower`, so the two labels shared a surface form. Inside a
-   single split the generator's own de-duplication hid it; across splits (valid and test
-   both phrase through the curated vocabulary) it did not, and the same sentence carried
-   two different answers.
-
-The measurement (`measure_clauses.undetermined`) detects both after the fact and reports a
-ceiling of 0.858 on corpus v1. This module runs the same two checks BEFORE anything is
-written, so a regeneration cannot reintroduce them: `generate_dataset.main()` calls
-`find_problems()` and exits without writing a single file if it returns anything.
-
-The check is deliberately stdlib-only. It is a gate inside the generator, so it must not
-pull in torch (directly or via `train.py`) just to refuse a bad corpus.
+`generate_dataset.main()` calls `find_problems()` and writes nothing when it returns anything, so a
+regeneration cannot reintroduce them. Stdlib only: the gate must not pull in torch.
 
 Run from this directory:
     ..\\..\\.venv\\Scripts\\python.exe dataset_audit.py
@@ -46,20 +23,13 @@ HERE = Path(__file__).parent
 
 SPLITS = ("train", "valid", "test", "test_heldout")
 
-# The ambiguity check spans exactly the splits `measure_clauses.build_ambiguity()` scans,
-# because that is the definition the reported ceiling is computed from. `test_heldout` is
-# excluded: it forces one token into every label by construction, so it is not part of the
-# scored set and its texts are generated from a different token set entirely.
+# The splits `measure_clauses.build_ambiguity()` scans. `test_heldout` forces one token into every
+# label by construction, so it is not part of the scored set.
 AMBIGUITY_SPLITS = ("train", "valid", "test")
 
-# Families `generate_dataset.prepare()` has no branch for. They reach its last line, the
-# `rng.choice([0, 1])` fallthrough, and their renderers print aliases and frame text only.
-#
-# `only_suffix` is deliberately ABSENT: `prepare()` narrows it to `mentioned_count=0` at
-# :1059 and rewrites every bucket to `default`, so its labels are honest. A prefix test on
-# "only" would have swept it in and flagged 60 correct rows. Keeping this a literal list of
-# ten is what makes that distinction expressible -- and it must shrink if `prepare()` ever
-# gains a branch for one of them.
+# Families `generate_dataset.prepare()` has no branch for, so they reach its `rng.choice([0, 1])`
+# fallthrough and their renderers print aliases and frame text only. `only_suffix` is absent on
+# purpose: `prepare()` pins it to all-default. Shrink this list when `prepare()` gains a branch.
 BUCKETLESS_FAMILIES = frozenset({
     "allow_conversational",
     "allow_terse",
@@ -135,9 +105,8 @@ def unexpressed_bucket_problems(splits: dict[str, list[dict]]) -> list[str]:
 def ambiguous_texts(splits: dict[str, list[dict]]) -> dict[str, dict]:
     """Defect 2: one surface form carrying two different labels.
 
-    Returns {normalised text: {label key: [splits it appeared in]}} for the texts that
-    carry more than one label. `measure_clauses.undetermined` treats exactly these rows as
-    unanswerable, so agreeing with it here is what makes the ceiling reach 1.000.
+    Returns {normalised text: {label key: [splits it appeared in]}} for the texts carrying more than
+    one label. `measure_clauses.undetermined` treats exactly these rows as unanswerable.
     """
     seen: dict[str, dict] = {}
     for split in AMBIGUITY_SPLITS:

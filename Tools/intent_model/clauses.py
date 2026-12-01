@@ -1,43 +1,15 @@
 """Deterministic two-clause rule for phrases that move two parameters at once.
 
-`param_multi_agree` is the largest remaining block of error on the shipped 3-token set: 69 of 98
-rows missed, and its shape is one sentence naming two parameters:
+"shorter cooldowns and heavier fireballs" binds two adjectives to two parameters and to a noun that
+arrives last, which the model cannot hold at once. The label space is a closed list, so the phrase is
+resolvable without any learning.
 
-    shorter cooldowns and heavier fireballs
+Three things keep it exact rather than a guess: the token is identified by which parameter set the
+clauses fit, not by a keyword (every catalogue keyword that is also a direction word is dropped
+first); nouns arrive plural, so matching singularises; and ambiguity is refused rather than guessed --
+a clause carrying a direction word that attaches to none of the token's parameters kills the phrase.
 
-The failure is not vocabulary. P27 counted the training rows behind every sanctioned
-`(parameter, bucket, adjective)` triple and found the pairings present and unstarved; what the
-model cannot do is hold two adjective-to-parameter bindings at once and attach both to a noun that
-arrives last. P21, P22 and P25 all attacked that in the weights and all lost ground.
-
-So this is the P26 move again, for the same reason it worked there: an exact mapping belongs
-outside the weights. The sentence is resolvable without any learning at all, because the label
-space is a handful of parameter names and five buckets, and the surface words for both are a
-closed list.
-
-Three things make it exact rather than a guess.
-
-**The token is decided by which parameter set the clauses fit**, not by a keyword. Every catalogue
-keyword that is also a direction word is dropped before naming is attempted, because
-`catalogue.json` lists `fast`, `faster` and `quicker` as SpeedBoost keywords: they appear in 122
-SpeedBoost rows and 164 non-SpeedBoost rows, so as presence evidence they are worse than a coin
-flip (`SPEED_ADJECTIVES` in generate_dataset.py records the same measurement). "quicker cooldowns
-and a bigger multiplier" names no ability at all -- the clauses fit SpeedBoost's parameters, and
-that is what identifies it. Where a sentence does name an ability outright, that ability is
-preferred and no other is considered.
-
-**Nouns arrive plural.** The family renders `noun_form(name)`, so the corpus says "fireballs", not
-"fireball". Whole-word matching against the keyword list therefore found nothing at all; matching
-now compares singularised sequences.
-
-**Ambiguity is refused, never guessed.** "fast" on Fireball could be ProjectileSpeed higher or
-Cooldown lower; the lexicon orders candidates so the intended reading wins, and a clause carrying
-a direction word that resolves to none of the token's parameters refuses the whole phrase and
-leaves it to the model. A partial parse is how a loadout loses a parameter it should have kept,
-which is the exact defect this rule exists to fix.
-
-It emits bucket labels and token names only. It writes no numbers: `ULoadoutValidator` is still
-the only thing that turns a label into a gameplay value.
+Bucket labels and token names only. The validator still turns a label into a value.
 """
 
 from __future__ import annotations
@@ -47,9 +19,8 @@ import re
 from exclusion import _words, build_aliases, exclusion_marker
 from schema import DEFAULT_BUCKET
 
-# Same separators the generator's two-clause families use. `but` is here because
-# `param_multi_conflict` renders "punchy but slow fireballs"; the exclusion rule owns the other
-# reading of `but` ("all abilities but the fireball") and runs first, so the two cannot collide.
+# `but` is here because `param_multi_conflict` renders "punchy but slow"; the exclusion rule owns
+# the other reading ("all abilities but ...") and runs first.
 CLAUSE_SPLIT = re.compile(r"\s+and\s+|\s*,\s*|\s+but\s+")
 
 # Surface words that name a parameter out loud.
@@ -65,8 +36,7 @@ PARAM_WORDS = {
     "protection": "DamageReduction",
 }
 
-# Direction words that say nothing about which parameter moves, so they only ever apply to a
-# parameter the same clause named explicitly.
+# Direction words that name no parameter, so they only apply inside a clause that named one.
 GENERIC_DIRECTION = {
     "more": "higher",
     "higher": "higher",
@@ -87,10 +57,8 @@ GENERIC_DIRECTION = {
     "barely": "much_lower",
 }
 
-# Bare adjectives, in preference order. The first entry whose parameter the token actually has is
-# the reading. Order matters where a word is genuinely two things: "fast" on Fireball is
-# ProjectileSpeed (the fireball travels fast) rather than Cooldown, and "slow" on Fireball is
-# ProjectileSpeed lower rather than Cooldown higher.
+# Bare adjectives in preference order; the first entry whose parameter the token has wins. Order
+# matters where a word is two things: "fast" on Fireball is ProjectileSpeed, not Cooldown.
 BARE = {
     # damage
     "strong": [("Damage", "higher"), ("Multiplier", "higher")],
@@ -156,9 +124,8 @@ BARE = {
 
 ALL_DIRECTION_WORDS = set(BARE) | set(GENERIC_DIRECTION)
 
-# Superlatives and durations that are spelled as several words. Checked before the single-word
-# lexicon, because "as long as possible" contains "long" and would otherwise read as `higher`.
-# Sorted longest-first at use, so "twice as long" cannot be shadowed.
+# Multi-word phrases pinned to one parameter. Longest first at use, so "twice as long" is not
+# shadowed by "as long as possible".
 MULTIWORD = [
     (("as", "long", "as", "possible"), "Duration", "max"),
     (("as", "far", "as", "possible"), "Range", "max"),
@@ -166,26 +133,17 @@ MULTIWORD = [
     (("twice", "as", "long"), "Duration", "higher"),
     (("a", "split", "second"), "Duration", "much_lower"),
     (("across", "the", "whole", "map"), "Range", "max"),
-    # "boost" is a SpeedBoost keyword, so a clause built from it names the ability rather than a
-    # parameter and the generic direction word has nothing to attach to. These pin it to Multiplier.
+    # `boost` names SpeedBoost, so these pin it to Multiplier explicitly.
     (("more", "of", "a", "boost"), "Multiplier", "higher"),
     (("less", "of", "a", "boost"), "Multiplier", "lower"),
     (("maximum", "speed"), "Multiplier", "max"),
-    # "barely any speed" is the generator's `much_lower` phrase for Multiplier, but `barely` alone
-    # is only a generic direction word and the bare adjective "fast" (higher) is read first.
+    # `barely` alone is generic and the adjective `fast` is read first, so pin the phrase.
     (("barely", "any", "speed"), "Multiplier", "much_lower"),
     (("hardly", "any", "speed"), "Multiplier", "much_lower"),
 ]
 
-# Multi-word intensity that names NO parameter, so it applies to whichever parameter the clause
-# just named. Kept apart from MULTIWORD because every entry there is pinned to one parameter:
-# "much lower" is not `Cooldown much_lower`, it is `much_lower` on whatever was spoken.
-#
-# Corpus v2 is what made this reachable. Before it, `make the {p} on {word} lower` was emitted for
-# BOTH `lower` and `much_lower`, so the distinction did not exist in the text and reading the single
-# word `lower` was the only honest answer -- that collision was one of the two defects the rebuild
-# removed. The phrase now says `much lower` and means it, and the rule was still answering `lower`:
-# 12 of the live misses, every one of them on a row the answer key is now certain about.
+# Parameter-agnostic intensity: it applies to whatever parameter the clause named. Checked before
+# the single-word lexicon, because `much lower` contains `lower`.
 GENERIC_MULTIWORD = [
     (("much", "lower"), "much_lower"),
     (("much", "less"), "much_lower"),
@@ -194,12 +152,7 @@ GENERIC_MULTIWORD = [
 
 
 def _singular(word: str) -> str:
-    """`fireballs` -> `fireball`, `invisibilities` -> `invisibility`.
-
-    The corpus speaks in plurals because it renders `noun_form(name)`, and `pluralise` turns a
-    y-ending display name into `-ies`. Stripping only a trailing `s` left `invisibilities` as
-    `invisibilitie`, so no alias matched it and every phrase ending that way lost its token.
-    """
+    """`fireballs` -> `fireball`, `invisibilities` -> `invisibility`. The corpus renders plurals."""
     if len(word) > 4 and word.endswith("ies"):
         return f"{word[:-3]}y"
     if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
@@ -212,11 +165,10 @@ def _sequence(words: list[str], span: int, start: int) -> list[str]:
 
 
 def _named_tokens(text: str, catalogue: dict, candidates: list[str]) -> list[str]:
-    """Candidates the sentence names outright, ignoring every keyword that is a direction word.
+    """Candidates the sentence names outright, ignoring any keyword that is also a direction word.
 
-    `fast`, `faster` and `quicker` are SpeedBoost keywords and also the words a player uses to ask
-    for more projectile speed, so they cannot carry presence. Dropping them from the naming pool
-    is what stops "stronger and faster fireballs" from resolving against SpeedBoost.
+    `fast` and `quicker` are SpeedBoost keywords and also how a player asks for more projectile
+    speed, so they cannot carry presence.
     """
     words = [_singular(word) for word in _words(text)]
     aliases = build_aliases(catalogue)
@@ -258,11 +210,7 @@ def _multiword_matches(words: list[str]) -> list[tuple[str, str]]:
 
 
 def _generic_multiword(words: list[str]) -> str | None:
-    """The bucket a parameter-agnostic multi-word intensity asks for, or None.
-
-    Checked before the single-word lexicon, because `much lower` contains `lower` and the
-    single word would otherwise win.
-    """
+    """The bucket a parameter-agnostic intensity asks for, or None."""
     for pattern, bucket in sorted(GENERIC_MULTIWORD, key=lambda item: -len(item[0])):
         if _phrase_present(words, pattern):
             return bucket
@@ -272,9 +220,7 @@ def _generic_multiword(words: list[str]) -> str | None:
 def _resolve_clause(clause: str, params: list[str]) -> tuple[str, str] | None | bool:
     """`(param, bucket)`, or False when the clause speaks about a direction it cannot place.
 
-    Returning False rather than None is what lets the caller refuse the whole phrase: a clause
-    carrying a direction word we could not attach to one of this token's parameters is evidence
-    that the sentence is outside this rule's contract, not evidence to ignore.
+    False rather than None lets the caller refuse the whole phrase.
     """
     words = [_singular(word) for word in _words(clause)]
     if not words:
@@ -282,17 +228,14 @@ def _resolve_clause(clause: str, params: list[str]) -> tuple[str, str] | None | 
 
     spoken = [PARAM_WORDS[word] for word in words if word in PARAM_WORDS]
     if spoken and not any(param in params for param in spoken):
-        # The clause names a parameter this ability does not have, so the phrase is not about
-        # this ability. Falling through to the bare adjectives here is how "a bigger multiplier"
-        # resolved against Fireball's Damage and made the wrong token look viable.
+        # A parameter this ability does not have means the phrase is not about this ability;
+        # falling through to the bare adjectives here made the wrong token look viable.
         return False
     named = [param for param in spoken if param in params]
 
     if named:
         param = named[0]
-        # Explicit parameter: the adjective is read against THIS parameter, never against the
-        # token's others. "shorter cooldowns" is Cooldown lower even on a token that also has
-        # Duration.
+        # An explicit parameter wins: "shorter cooldowns" is Cooldown even on a token with Duration.
         for candidate_param, bucket in _multiword_matches(words):
             if candidate_param == param:
                 return param, bucket
@@ -316,10 +259,8 @@ def _resolve_clause(clause: str, params: list[str]) -> tuple[str, str] | None | 
             if candidate_param in params:
                 return candidate_param, bucket
 
-    # No parameter named and no adjective we know: a clause that says nothing about numbers
-    # ("make the fireball", "give the speed boost") is simply skipped. A parameter-agnostic
-    # intensity with no parameter to attach to is the opposite case -- direction without a place
-    # -- so it refuses rather than being ignored.
+    # A clause with no numeric content ("make the fireball") is skipped; direction with no place to
+    # attach refuses.
     if _generic_multiword(words):
         return False
     if any(word in ALL_DIRECTION_WORDS for word in words):
@@ -355,42 +296,29 @@ def _resolve_for(text: str, catalogue: dict, token: str, min_params: int = 2) ->
 
 
 def apply_clauses(text: str, catalogue: dict, candidates: list[str]) -> dict | None:
-    """The two-parameter intent for a clause-conjunction phrase, or None to leave it to the model.
-
-    Refuses whenever the evidence is anything less than complete: an exclusion marker (owned by
-    `exclusion.apply_exclusion`, which runs first), two abilities named at once, fewer than two
-    distinct parameters resolved, or a direction word that attaches to no parameter.
+    """Refuses anything short of complete evidence: an exclusion marker, two abilities named, fewer
+    than two parameters resolved, or direction that attaches to nothing.
     """
     if exclusion_marker(text) is not None:
         return None
 
     named = _named_tokens(text, catalogue, candidates)
 
-    # A phrase with no conjunction at all describes a single change ("shoot with the maximum
-    # damage"), and then one resolved parameter is complete evidence; with two clauses it is not,
-    # because the other clause is still unexplained. This rule belongs to the PHRASE, not to one
-    # branch of the naming test, and it used to live in the `len(named) == 1` branch only. The
-    # ambiguous branch paid for that: "make the projectile speed on ball of fire much lower" names
-    # Fireball ("ball of fire") and SpeedBoost ("speed", which is half of Fireball's
-    # ProjectileSpeed parameter name), was then asked for two parameters by a one-clause sentence,
-    # failed both candidates, refused, and left the row to the model -- which answered SpeedBoost.
-    # Four `param_single_superlative` rows invented that token and nothing else in the residual did.
+    # One clause carries one change, so one resolved parameter is complete evidence; with two clauses
+    # both must be explained. This belongs to the phrase, not to one naming branch -- it used to live
+    # in the `len(named) == 1` branch only, and a one-clause row asking for two parameters was refused
+    # and handed to the model.
     single = len(CLAUSE_SPLIT.split(text)) == 1
     min_params = 1 if single else 2
 
     if len(named) == 1:
-        # The sentence says which ability it means; do not consider a different one.
-        #
-        # Gating this on an explicit parameter word was measured and rejected: it avoided six
-        # wrong rows but took eighteen right ones with it (fired 198/185 -> 174/167, shipped
-        # intent exact 0.750 -> 0.734). Bare adjectives after a named ability carry real evidence.
+        # The sentence says which ability it means. Gating this on an explicit parameter word was
+        # measured and rejected: 6 wrong rows avoided, 18 right ones lost.
         return _resolve_for(text, catalogue, named[0], min_params)
     if len(named) > 1:
-        # Several candidates are named, but only one of them can be the subject: the phrases in
-        # question are "maximum projectile speed and longer cooldowns fireballs", where `speed`
-        # names SpeedBoost while being half of the name of Fireball's ProjectileSpeed parameter.
-        # Naming alone cannot separate them, so fall back to the same evidence the unnamed case
-        # uses -- the parameter set the clauses fit -- and refuse unless exactly one survives.
+        # Naming alone cannot separate them ("speed" names SpeedBoost and is also half of
+        # Fireball's ProjectileSpeed), so fall back to the parameter set the clauses fit and refuse
+        # unless exactly one candidate survives.
         surviving = [
             intent for intent in
             (_resolve_for(text, catalogue, name, min_params) for name in named)
@@ -398,8 +326,8 @@ def apply_clauses(text: str, catalogue: dict, candidates: list[str]) -> dict | N
         ]
         return surviving[0] if len(surviving) == 1 else None
 
-    # No ability named: the parameter set the clauses fit is what identifies the ability. This is
-    # the "more duration and more multiplier" case, where only SpeedBoost has both.
+    # No ability named: the parameter set identifies it (only SpeedBoost has both Duration and
+    # Multiplier).
     surviving = [intent for intent in
                  (_resolve_for(text, catalogue, name) for name in candidates)
                  if intent is not None]

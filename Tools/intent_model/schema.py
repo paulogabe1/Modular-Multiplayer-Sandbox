@@ -1,16 +1,10 @@
 """Label space and validity rules for the intent model.
 
-Vocabulary-agnostic by construction: no ability name is written in this file. Every
-name, range and keyword is read from catalogue.json, which is exported from the
-game's own token asset. A seventh ability is a seventh dictionary entry, nothing more.
+Vocabulary-agnostic by construction: no ability name appears here. Names, ranges and keywords come
+from catalogue.json, exported from the game's own token asset.
 
-The model's entire output surface is:
-
-    {"tokens": [{"name": "Fireball", "params": {"Damage": "higher"}}]}
-
-Names and bucket labels only. No numbers ever leave the model, which is why it cannot
-produce an out-of-range ability: the C++ side maps the bucket through ParamRanges and
-clamps. That mapping is mirrored here so training, evaluation and serving all agree.
+The model emits names and bucket labels, never numbers, so the bucket -> value mapping is mirrored
+here only so training, evaluation and serving agree.
 """
 
 from __future__ import annotations
@@ -20,26 +14,21 @@ from pathlib import Path
 
 CATALOGUE_PATH = Path(__file__).with_name("catalogue.json")
 
-# Ordered worst-to-best so a confusion matrix has a natural axis. "default" is the
-# neutral label: an unmentioned parameter, and the most common one in real phrasing.
+# Worst to best, so a confusion matrix has a natural axis. `default` is an unmentioned parameter.
 BUCKETS: tuple[str, ...] = ("much_lower", "lower", "default", "higher", "max")
 BUCKET_TO_INDEX = {bucket: i for i, bucket in enumerate(BUCKETS)}
 INDEX_TO_BUCKET = {i: bucket for bucket, i in BUCKET_TO_INDEX.items()}
 DEFAULT_BUCKET = "default"
 DEFAULT_INDEX = BUCKET_TO_INDEX[DEFAULT_BUCKET]
 
-# The four buckets that mean "this parameter is being moved". `default` is excluded on
-# purpose: "is this parameter mentioned at all" and "which way does it move" are separate
-# questions, and a single 5-way softmax forces them to compete. The bucket heads are
-# indexed by these four, and the full 5-way distribution is assembled at decode time, so
-# every caller still does a plain argmax over `BUCKETS` order.
+# `default` is excluded: "does this parameter move at all" and "which way" are separate questions,
+# and one 5-way softmax makes them compete. Decode reassembles the full distribution.
 MOVED_BUCKETS: tuple[str, ...] = tuple(b for b in BUCKETS if b != DEFAULT_BUCKET)
 MOVED_INDICES: tuple[int, ...] = tuple(BUCKET_TO_INDEX[b] for b in MOVED_BUCKETS)
 MOVED_TO_INDEX = {bucket: i for i, bucket in enumerate(MOVED_BUCKETS)}
 INDEX_TO_MOVED = {i: bucket for bucket, i in MOVED_TO_INDEX.items()}
 
-# Mirrors ULoadoutValidator::GetCategoryCap (Defense => 1, everything else unbounded
-# in practice). Kept data-driven so a future cap change is a JSON edit, not a code edit.
+# Mirrors ULoadoutValidator::GetCategoryCap. A JSON `category_caps` entry overrides it.
 FALLBACK_CAPS: dict[str, int] = {"Defense": 1}
 
 
@@ -66,11 +55,10 @@ def param_ranges(token: dict) -> dict[str, dict]:
 
 
 def parameter_vocabulary(catalogue: dict) -> list[str]:
-    """Every parameter name used by any token, deduplicated, in first-seen order.
+    """Every parameter name any token uses, deduplicated, in first-seen order.
 
-    This is the vocabulary the parameter-name embedding is trained over. It is what
-    lets one shared bucket head serve `Damage` for Fireball and `Distance` for a token
-    that did not exist when the model was trained.
+    One shared bucket head serves `Damage` for one token and `Distance` for another because the
+    parameter name is an input, not an output index.
     """
     seen: list[str] = []
     for token in catalogue["tokens"]:
@@ -81,13 +69,10 @@ def parameter_vocabulary(catalogue: dict) -> list[str]:
 
 
 def bucket_to_value(param_range: dict, bucket: str) -> float:
-    """Map a bucket label onto a concrete value inside the parameter's range.
+    """Map a bucket onto a value inside the parameter's range.
 
-    `much_lower` -> Min, `lower` -> half of default, `default` -> default,
-    `higher` -> twice default, `max` -> Max. Everything is clamped, so "twice as hard"
-    is 40 damage rather than 99999, and a bucket can never escape the designer's range
-    even when doubling the default would overshoot (Fireball Cooldown: 2 x 1.5 = 3, fine;
-    SpeedBoost Multiplier: 2 x 1.6 = 3.2, clamped to the 3.0 Max).
+    `lower` is half the default and `higher` is double it; both are clamped, so doubling can never
+    escape the designer's range.
     """
     label = bucket.lower().strip()
     if label not in BUCKET_TO_INDEX:
@@ -109,11 +94,7 @@ def bucket_to_value(param_range: dict, bucket: str) -> float:
 
 
 def resolve_spec(token: dict, buckets: dict[str, str]) -> dict[str, float]:
-    """Turn a token's bucket labels into the clamped float spec the game will store.
-
-    Parameters absent from `buckets` take `default`, which is exactly what the C++
-    builder does before applying any override.
-    """
+    """Parameters absent from `buckets` take `default`, exactly as the C++ builder does."""
     resolved: dict[str, float] = {}
     for param_name, param_range in token["ranges"].items():
         bucket = buckets.get(param_name, DEFAULT_BUCKET)
@@ -122,10 +103,8 @@ def resolve_spec(token: dict, buckets: dict[str, str]) -> dict[str, float]:
 
 
 def validate_selection(catalogue: dict, token_names: list[str]) -> tuple[bool, str]:
-    """Check a token name set against existence and the per-category cap.
-
-    Returns (ok, reason). `reason` is empty when ok. Mirrors ULoadoutValidator so the
-    generator can never emit an intent the game would reject.
+    """`(ok, reason)`; reason is empty when ok. Mirrors ULoadoutValidator so the generator cannot
+    emit an intent the game would reject.
     """
     known = tokens_by_name(catalogue)
     caps = category_caps(catalogue)
@@ -149,11 +128,8 @@ def validate_selection(catalogue: dict, token_names: list[str]) -> tuple[bool, s
 
 
 def normalise_intent(catalogue: dict, intent: dict) -> dict:
-    """Round-trip an intent through the schema, filling in every defaulted parameter.
-
-    Training produces partial labels (only the parameters the phrase actually talks
-    about); this widens them to the full spec that the game receives, so evaluation can
-    compare one shape against another.
+    """Widen partial labels (only the parameters the phrase mentions) to the full spec the game
+    receives, so evaluation compares one shape against another.
     """
     known = tokens_by_name(catalogue)
     specs = []
@@ -183,7 +159,7 @@ def intent_to_json(catalogue: dict, intent: dict) -> str:
 
 
 if __name__ == "__main__":
-    # Self-check: the mappings the game agrees with, printed from the real catalogue.
+    # Self-check against the real catalogue.
     catalogue = load_catalogue()
     tokens = tokens_by_name(catalogue)
 

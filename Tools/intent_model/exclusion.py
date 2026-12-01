@@ -1,31 +1,13 @@
 """Deterministic complement rule for exclusion phrases.
 
-`exclude_all_but` and `exclude_without` are 138 of the 327 misses on the shipped 3-token set and
-both score ~0.000 for the model *and* for the keyword baseline. The reason is the same in both
-paths: they read the sentence forward and equip what it names. "without the fireball" names the
-fireball in order to remove it.
+"without the fireball" names the fireball in order to remove it, and every forward-reading path
+(the model and the keyword parser alike) equips it instead. The label is set subtraction over the
+candidate list, so this answers it before the model, only when the sentence carries an exclusion
+marker. It emits token names with every bucket at `default` and no numbers.
 
-The label those families encode is not a metaphor and does not need to be learned: the sentence
-names the abilities to EXCLUDE, and the answer is the rest of the candidate set. That is
-set subtraction, and set subtraction is the one thing a small transformer is worst at and a
-three-line function is perfect at.
-
-It subtracts from the right place, which is the part that took a PIE run to find. The generator
-only ever renders "without <the excluded names>", so a rule that treats every name in the
-sentence as an exclusion is right on all 143 measured rows and wrong on the first sentence a
-player types that asks for something and excludes something else -- "give me a fireball without
-the speed boost" equipped Invisibility until `_split_at_marker` started separating the two halves.
-See `_split_at_marker` for the two readings.
-
-This module is deliberately not neural and deliberately not in the model's weights. It runs
-before the model and only when the phrase carries an exclusion marker, so it cannot move any row
-that is not an exclusion request. Everything it emits is still just token names with every
-bucket left at `default`; it emits no numbers, and ULoadoutValidator remains the only thing that
-turns a label into a gameplay value.
-
-Why `but` needs the extra guard: `param_multi_conflict` renders "punchy but slow fireballs",
-where `but` joins two adjectives and excludes nothing. Requiring `all`/`everything` in the same
-sentence separates the two readings, and "faster fireballs" carries no marker at all.
+Words before the marker are wanted and words after it are excluded: "give me a fireball without the
+speed boost" asks for one and removes the other. A bare `but` joins adjectives, so it only excludes
+alongside `all` / `everything`.
 """
 
 from __future__ import annotations
@@ -40,11 +22,8 @@ def _words(text: str) -> list[str]:
 
 
 def build_aliases(catalogue: dict) -> dict[str, set[str]]:
-    """Surface words that name each token, mirroring generate_dataset.build_alias_maps.
-
-    A keyword owned by more than one token is dropped, and so is a category word: `offense`
-    selects a category rather than Fireball, and a category is a different label. The token's
-    own name always survives, so every token stays nameable.
+    """Surface words that name each token. A keyword owned by two tokens is dropped, and so is a
+    category word (`offense` selects a category, not Fireball). The token's own name always survives.
     """
     owners: dict[str, set[str]] = {}
     for token in catalogue["tokens"]:
@@ -70,15 +49,8 @@ def build_aliases(catalogue: dict) -> dict[str, set[str]]:
 def mentioned(text: str, catalogue: dict) -> set[str]:
     """Every catalogue token a sentence names, with no candidate filter.
 
-    `apply_exclusion` answers for `candidates` only, so it cannot report that a sentence named
-    an ability the shipped set does not carry: it returns None and the phrase falls through to
-    the model, which abstains. A measurement then scores the resulting empty set as misses,
-    which reads as the shipped path failing a sentence it was never able to express. This is
-    the same whole-word scan with no filter, so a caller can tell "read this wrong" from
-    "cannot be asked this at all".
-
-    Returns token names, not surface words -- `build_aliases` has already resolved those, and a
-    keyword owned by two tokens is dropped there, so an ambiguous word names neither.
+    `apply_exclusion` answers for `candidates` only, so it cannot tell "read this wrong" from "cannot
+    be asked this at all" -- this can, which is what a measurement needs.
     """
     words = _words(text)
     aliases = build_aliases(catalogue)
@@ -92,8 +64,7 @@ def exclusion_marker(text: str) -> str | None:
         return "without"
     if "except" in words:
         return "except"
-    # Bare `but` joins adjectives ("punchy but slow"); it only excludes when the sentence is
-    # also quantifying over the whole set ("all abilities but ...", "everything but ...").
+    # A bare `but` joins adjectives ("punchy but slow"); quantifying words make it an exclusion.
     if "but" in words and ("all" in words or "everything" in words):
         return "but"
     if words and words[0] == "no":
@@ -102,7 +73,7 @@ def exclusion_marker(text: str) -> str | None:
 
 
 def _mentions(words: list[str], pool: set[str]) -> bool:
-    """True if any alias in `pool` appears in `words` as a whole-word sequence."""
+    """Any alias in `pool` appearing in `words` as a whole-word sequence."""
     for alias in pool:
         alias_words = _words(alias)
         if not alias_words:
@@ -115,14 +86,11 @@ def _mentions(words: list[str], pool: set[str]) -> bool:
 
 
 def _split_at_marker(words: list[str], marker: str) -> tuple[list[str], list[str]]:
-    """The words before the exclusion marker and the words after it.
+    """Words before the marker and words after it.
 
-    The two halves are not the same instruction, and this is where the rule was wrong:
-    "without the fireball" names the fireball in order to remove it, but "give me a fireball
-    without the speed boost" names the fireball in order to KEEP it and names the speed boost
-    in order to remove it. Reading the whole sentence as one list of names made the second
-    sentence drop the very ability it asked for -- it equipped Invisibility, the only token the
-    sentence never mentioned.
+    They are different instructions: "give me a fireball without the speed boost" names the fireball
+    to keep it and the speed boost to remove it. Reading the whole sentence as one name list made
+    that sentence drop the ability it asked for.
     """
     try:
         index = words.index(marker)
@@ -134,17 +102,10 @@ def _split_at_marker(words: list[str], marker: str) -> tuple[list[str], list[str
 def apply_exclusion(text: str, catalogue: dict, candidates: list[str]) -> dict | None:
     """The complement intent for an exclusion phrase, or None to leave the phrase to the model.
 
-    Returns None when there is no exclusion marker, when nothing in the sentence resolves to a
-    candidate (so "without breaking the game" is not treated as an exclusion request), or when
-    the resulting set would be empty (an empty loadout is not equippable).
-
-    Two readings, chosen by which side of the marker names something:
-
-    * Nothing named before the marker -> the sentence is quantifying over the whole set, so the
-      answer is the complement: "without the fireball", "all abilities but the fireball",
-      "everything except the fireball", "no fireball" all mean candidates minus the names.
-    * Something named before the marker -> the sentence is asking for those and excluding what
-      follows: "give me a fireball without the speed boost" means Fireball, not Invisibility.
+    None when there is no marker, when nothing in the sentence resolves to a candidate, or when the
+    result would be empty (an empty loadout is not equippable). Nothing named before the marker means
+    the sentence quantifies over the whole set, so the answer is candidates minus the names; something
+    named before it means that is what was asked for.
     """
     marker = exclusion_marker(text)
     if marker is None:

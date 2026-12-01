@@ -1,49 +1,23 @@
-"""FastAPI wrapper: phrase in, buckets out.
+"""FastAPI wrapper: a phrase in, buckets or one composed recipe out.
 
-The contract, and the reason it is this narrow:
+    POST /rules         {"text": ...} -> {"tokens": [{"name": ..., "params": {...}}]}
+    POST /rules_recipe  {"text": ...} -> {"recipe": {...} | null, "confidence": float}
 
-    POST /rules
-    {"text": "punchy but slow fireballs",
-     "tokens": [{"name": "Fireball", "keywords": ["fireball", "fire", "..."]}, ...]}
+Four things here are load-bearing:
 
-    -> {"tokens": [{"name": "Fireball", "params": {"Damage": "higher", "Cooldown": "higher"}}]}
+* The catalogue arrives in the request body, so the service holds no ability table of its own and a new
+  ability needs no redeploy.
+* The response carries bucket labels only. The model never receives a range and cannot emit a gameplay
+  value; the C++ validator clamps.
+* The body's shape is fixed: the controller and the validator both require the root object to hold
+  exactly one field, so the answering layer travels in a response header instead.
+* An empty token list means "below the confidence floor" -- the signal to fall back, not an answer.
 
-Two properties matter more than anything else here:
-
-* The catalogue arrives **in the request body**, so the service holds no ability table
-  of its own. Adding a seventh ability is a game-side data change; nothing is redeployed
-  and the token list is not baked into a checkpoint.
-* The response contains bucket labels and nothing else. The model never receives a
-  min/max range, never multiplies, and cannot emit a gameplay value. `ULoadoutValidator`
-  on the C++ side remains the only thing that writes a spec, and it clamps against
-  `ParamRanges` exactly as before.
-
-One thing is deliberately NOT the model's job. "without the fireball" names the fireball in order
-to remove it, and every forward-reading path -- the model and the keyword parser alike -- equips
-it instead, which is why both scored 0.000 on the two exclusion families. That label is set
-subtraction, so `exclusion.apply_exclusion` answers it before the model is consulted and only
-when the phrase carries an exclusion marker. It emits token names with every bucket at `default`,
-so it cannot invent a parameter change either.
-
-The answering layer is reported in the X-Intent-Source response header (exclusion / clauses /
-model / no-catalogue) rather than in the body. The body's shape is load-bearing: both
-WishCraftPlayerController and ULoadoutValidator require the root object to hold exactly one field,
-so an extra JSON key would be rejected as an invalid response.
-
-If nothing clears the confidence floor the response is an empty list, which is the
-signal to fall back to the keyword parser: an empty list is a much better failure than
-a confident wrong loadout.
-
-A second thing is not the model's job either. "shorter cooldowns and heavier fireballs" moves
-TWO parameters at once, and P21/P22/P25 all failed to teach that in the weights: the model binds
-one adjective and loses the other. `clauses.apply_clauses` answers it before the model and only
-when the evidence is complete -- two distinct parameters, or one when the phrase has no conjunction
-at all -- and refuses everything else, so the model keeps every phrase the rule has no exact
-reading for. 198 live rows fired, 188 right.
+`exclusion` and `clauses` answer phrases the model structurally cannot (set subtraction; two parameters
+in one sentence) before it is consulted, and refuse everything else.
 
 Run:
     uvicorn serve:app --host 127.0.0.1 --port 8077
-    curl -s localhost:8077/health
 """
 
 from __future__ import annotations
@@ -69,18 +43,12 @@ CONFIDENCE = float(os.environ.get("INTENT_CONFIDENCE", "0.50"))
 RECIPE_CHECKPOINT = os.environ.get("RECIPE_CHECKPOINT", str(HERE / "model_recipes.pt"))
 RECIPE_CONFIDENCE = float(os.environ.get("RECIPE_CONFIDENCE", "0.50"))
 
-# Every composed answer is recorded, because the only way to correct a wrong one is to see it later. The
-# file is appended to and never rewritten: a session's mistakes are the dataset the next checkpoint is
-# built from. Feedback from the game lands in Saved/RecipeFeedback and is folded in by feedback_to_authored.
+# Appended, never rewritten: a session's wrong answers are the next checkpoint's dataset.
 CALL_LOG = HERE / "logs" / "recipe_calls.jsonl"
 
 
 def log_recipe_call(text: str, recipe, confidence: float, source: str) -> None:
-    """Append one answer to the call log.
-
-    Never raises: a full disk or a read-only folder must not turn a working cast into a failed one. The
-    request already has its answer by the time this runs, so the worst case is a missing log line.
-    """
+    """Append one answer. Never raises: a cast must not fail because the log could not be written."""
     try:
         CALL_LOG.parent.mkdir(parents=True, exist_ok=True)
         row = {
@@ -105,7 +73,7 @@ _recipe_space = None
 
 
 def get_model():
-    """Load once, on first request. Training and serving must agree on the checkpoint."""
+    """Load once, on first request."""
     global _model, _vocab
     if _model is None:
         _model, _vocab = load_checkpoint(CHECKPOINT)
@@ -113,7 +81,7 @@ def get_model():
 
 
 def get_recipe_model():
-    """The composition model loads separately: it is a different task with its own label space."""
+    """Loaded separately: a different task with its own label space."""
     global _recipe_model, _recipe_vocab, _recipe_space
     if _recipe_model is None:
         _recipe_model, _recipe_vocab, _recipe_space = load_recipe_checkpoint(RECIPE_CHECKPOINT)
@@ -133,9 +101,7 @@ def build_catalogue(request_tokens: list[dict]) -> dict:
     """Merge the request's token rows over the local catalogue.
 
     The request is authoritative for name and keywords -- that is what makes the service
-    vocabulary-agnostic. Ranges are only needed to know how many parameters a token has,
-    and the model treats each parameter as text, so a row with no ranges simply produces
-    an ability with no tunable parameters rather than an error.
+    vocabulary-agnostic. A row with no ranges produces a token with no tunable parameters.
     """
     local = tokens_by_name(load_catalogue())
     merged = []

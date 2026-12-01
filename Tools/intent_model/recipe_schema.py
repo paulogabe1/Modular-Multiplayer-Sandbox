@@ -1,25 +1,10 @@
-"""The label space a composed recipe is drawn from, and nothing else.
+"""The label space a composed recipe is drawn from.
 
-Nothing here is transcribed by hand any more. Every closed set is read from `recipe_labels.json`, which
-the game writes itself from `DA_Ruleset > Export Wire Labels`
-(`URulesetDataAsset::ExportWireLabels`):
-
-* element / delivery / shape / effect labels come from `RecipeText::BuildWireLabels`, which asks the same
-  questions the parser asks - the ruleset's maps for elements and effects, the delivery and shape
-  switches for deliveries and shapes - so a value the game cannot run has no label and can never be
-  emitted. "Speed Change" becomes SPEED_CHANGE there, which is why no spelling is written twice.
-* the forms are the `Form` names on `DA_RecipeCosmetics.DeliveryForms`. That row name and the word the
-  service says are the same string on purpose: `FindBody` matches `Form` exactly, so a second spelling
-  on either side is a row that silently never gets picked.
-* the status template names are the keys of `DA_Ruleset.Statuses`, checked as a set.
-
-The deployed checkpoint is the one thing that still pins an order. Each head classifies to an INDEX, so a
-list that shrinks or reorders relabels the weights silently instead of failing; `_TRAINED` records what
-the shipped checkpoint was trained on, and the exported file may only EXTEND it. When the header says a
-value was added to the game, retrain before adopting it.
-
-Effect ordering: the C++ compares effect lists as an unordered multiset, so emission order is chosen
-here for readability (damage before control before status), not for correctness.
+Every closed set is read from `recipe_labels.json`, which the game writes itself from `DA_Ruleset >
+Export Wire Labels`. Form names are `DA_RecipeCosmetics.DeliveryForms` row names, matched exactly.
+Each head classifies to an INDEX, so the game's list may only EXTEND `_TRAINED`: shrinking or
+reordering relabels the weights silently. Effect order is for readability only -- the C++ compares
+effect lists as a multiset.
 """
 
 from __future__ import annotations
@@ -32,8 +17,7 @@ from pathlib import Path
 
 LABELS_PATH = Path(__file__).with_name("recipe_labels.json")
 
-# What the deployed checkpoint was trained on. Not a copy of the game - a record of the weights, which
-# cannot change without a retrain.
+# What the deployed checkpoint was trained on. Labels may be appended, never reordered.
 _TRAINED = {
     "elements": ("NONE", "FIRE", "WATER", "ICE"),
     "deliveries": ("PROJECTILE", "SELF"),
@@ -44,7 +28,7 @@ _TRAINED = {
 
 
 def _read_labels() -> dict:
-    """The game's own label set. Empty when it has never been exported from the editor."""
+    """The game's own label set; empty until it has been exported once."""
     if not LABELS_PATH.exists():
         return {}
     return json.loads(LABELS_PATH.read_text(encoding="utf-8"))
@@ -72,11 +56,10 @@ ELEMENTS = _labels("elements")
 DELIVERIES = _labels("deliveries")
 SHAPES = _labels("shapes")
 EFFECT_TYPES = _labels("effects")
-# None is the delivery's ordinary look; a name here is a row on DA_RecipeCosmetics.DeliveryForms.
+# None is the ordinary look; a name here is a row on DA_RecipeCosmetics.DeliveryForms.
 FORMS = [None, *_labels("forms")]
 
-# The atom head's order is baked into the deployed weights, so the game's list is a membership check
-# rather than a replacement: a status renamed in the project has to be renamed here deliberately.
+# Baked into the deployed weights: compare as a set against DA_Ruleset.Statuses, never replace.
 STATUS_TEMPLATES = ["Burn", "Slow", "Wet", "Poison"]
 if _GAME.get("statuses"):
     _from_game = set(_GAME["statuses"])
@@ -89,8 +72,7 @@ if _GAME.get("statuses"):
             f"In the game but not here: {sorted(_not_in_file)}."
         )
 
-# One addressable unit of behaviour: an effect type plus, for a status, the template it names.
-# Nine atoms, because that is what the game can actually run: one template per status row it holds.
+# One addressable unit of behaviour: an effect, plus the template a status names.
 DAMAGE_ATOM = ("DAMAGE", None)
 ATOMS = [
     DAMAGE_ATOM,
@@ -106,8 +88,7 @@ ATOMS = [
 
 ATOM_KEYS = [f"STATUS:{template}" if effect == "STATUS" else effect for effect, template in ATOMS]
 
-# Which status an element's own flavour reaches for. Used by the generator and by nothing else: the
-# model learns the association from the corpus, this table only decides what the corpus says.
+# Which status an element reaches for. Generator-only: the model learns the association from the corpus.
 ELEMENT_STATUS = {"FIRE": "Burn", "WATER": "Wet", "ICE": "Slow", "NONE": None}
 
 
@@ -126,8 +107,8 @@ def key_of(atom: tuple[str, str | None] | str) -> str:
 class RecipeSpace:
     """Everything needed to turn head indices back into a recipe object.
 
-    `bundles` is the ordered list of prediction groups. `/health` reports its length, which is the
-    one place a caller can see that the head layout changed underneath it.
+    `bundles` is the prediction-group order; `/health` reports its length, the one place a caller can
+    see that the head layout changed.
     """
 
     elements: tuple[str, ...] = tuple(ELEMENTS)
@@ -151,9 +132,7 @@ SPACE = RecipeSpace()
 def assemble(element: str, delivery: str, shape: str, form, atoms) -> dict | None:
     """Head indices resolved into the wire object, or None when nothing castable came out.
 
-    `atoms` is any iterable of `(effect, template)` pairs. None is returned rather than an empty
-    effect list because `ParseComposedRecipeJson` rejects a recipe that does nothing, and a refusal
-    with a reason is a better failure than a 200 with an ability the game throws away.
+    None rather than an empty effect list: `ParseComposedRecipeJson` rejects a recipe that does nothing.
     """
     effects = []
     chosen = [atom for atom in ATOMS if atom in set(atoms)]
@@ -171,7 +150,7 @@ def assemble(element: str, delivery: str, shape: str, form, atoms) -> dict | Non
 
 
 def canonical(recipe: dict | None) -> tuple | None:
-    """Order-insensitive comparison key: the C++ treats the effect list as a multiset."""
+    """Order-insensitive key -- the C++ compares effect lists as a multiset."""
     if not recipe:
         return None
     effects = tuple(
