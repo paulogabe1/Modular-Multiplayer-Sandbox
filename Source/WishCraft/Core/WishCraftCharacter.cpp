@@ -197,6 +197,9 @@ void AWishCraftCharacter::ToggleSharedCamera()
 	if (AWishCraftPlayerController* WishController = Cast<AWishCraftPlayerController>(PlayerController))
 	{
 		WishController->bPrefersSharedCamera = bWantsShared;
+
+		// The server resolves aim from this choice, and a client's local edit never arrives by itself.
+		WishController->ServerSetPrefersSharedCamera(bWantsShared);
 	}
 
 	bUsingSharedCamera = bWantsShared;
@@ -628,10 +631,10 @@ void AWishCraftCharacter::MulticastDeathFeedback_Implementation(int32 DeathAnimI
 
 		if (DeathEffect)
 		{
-			// World, not relative: the ash should rise and disperse where the player died, not chase a
-			// corpse that the respawn timer is about to destroy.
-			UNiagaraFunctionLibrary::SpawnSystemAttached(DeathEffect, AvatarMesh, NAME_None, FVector::ZeroVector,
-				FRotator::ZeroRotator, EAttachLocation::KeepWorldPosition, /*bAutoDestroy*/ true);
+			// Spawned loose in the world, not attached: the ash rises where the player fell and does not ride
+			// the ragdoll. KeepWorldPosition reads the offset as a world position, so zero means world origin.
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), DeathEffect, AvatarMesh->GetComponentLocation(),
+				FRotator::ZeroRotator, FVector(1.f), /*bAutoDestroy*/ true);
 		}
 	}
 

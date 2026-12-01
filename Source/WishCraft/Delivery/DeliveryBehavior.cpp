@@ -10,17 +10,24 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/RecipeSettings.h"
-#include "SharedCameraManager.h"
+#include "Core/WishCraftPlayerController.h"
 
 namespace
 {
+
 	/**
-	 * The framing camera, when it owns this caster's view.
+	 * True when this caster's screen is on the shared framing camera.
+	 *
+	 * The view target cannot answer this on the server: a client's controller is non-local there, so
+	 * ApplyPreferredCamera skips it and its view target stays the pawn. The replicated preference is the
+	 * record of which camera that player is actually looking through.
 	 */
-	ASharedCameraManager* GetSharedCameraForDelivery(const APawn* Caster)
+	bool UsesSharedCameraForDelivery(const APawn* Caster)
 	{
-		const APlayerController* PlayerController = Caster ? Cast<APlayerController>(Caster->GetController()) : nullptr;
-		return PlayerController ? Cast<ASharedCameraManager>(PlayerController->GetViewTarget()) : nullptr;
+		const AWishCraftPlayerController* PlayerController =
+			Caster ? Cast<AWishCraftPlayerController>(Caster->GetController()) : nullptr;
+
+		return PlayerController && PlayerController->bPrefersSharedCamera;
 	}
 
 	/** The other player pawn in the match - what a shared-camera shot should lock onto. */
@@ -246,7 +253,7 @@ FRotator UProjectileDelivery::ResolveAimRotation(const AActor* Caster, const FVe
 
 	// The framing camera is aimed at the midpoint of both players and mouse look is ignored while it owns the
 	// view, so a view-relative shot flies straight between them. Lock onto the other player instead.
-	if (GetSharedCameraForDelivery(CasterPawn))
+	if (UsesSharedCameraForDelivery(CasterPawn))
 	{
 		if (const APawn* Target = FindOtherPawnForDelivery(CasterPawn))
 		{

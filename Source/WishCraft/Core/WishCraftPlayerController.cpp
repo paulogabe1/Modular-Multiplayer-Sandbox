@@ -7,6 +7,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Core/RecipeSettings.h"
 #include "Core/WishCraft.h"
+#include "Core/WishCraftGameMode.h"
 #include "Data/RecipeDefinitions.h"
 #include "Data/RulesetDataAsset.h"
 #include "Dom/JsonObject.h"
@@ -20,6 +21,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Net/UnrealNetwork.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -266,9 +268,51 @@ UAbilityLoadoutManager* AWishCraftPlayerController::GetLoadoutManager() const
 	return AbilityLoadoutManager;
 }
 
+void AWishCraftPlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AWishCraftPlayerController, bPrefersSharedCamera);
+}
+
+void AWishCraftPlayerController::ServerSetPrefersSharedCamera_Implementation(bool bPrefersShared)
+{
+	bPrefersSharedCamera = bPrefersShared;
+}
+
+void AWishCraftPlayerController::ServerRestartMatch_Implementation()
+{
+	if (AWishCraftGameMode* WishGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWishCraftGameMode>() : nullptr)
+	{
+		WishGameMode->RestartMatch();
+	}
+}
+
 void AWishCraftPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Every local player shows the score, host and client alike; the widget reads the GameState itself.
+	if (IsLocalPlayerController() && ScoreWidgetClass && !ScoreWidget)
+	{
+		ScoreWidget = CreateWidget<UUserWidget>(this, ScoreWidgetClass);
+
+		if (ScoreWidget)
+		{
+			ScoreWidget->AddToPlayerScreen(1);
+		}
+	}
+
+	// Built up front and collapsed, so the match ending does not pay for widget construction on that frame
+	if (IsLocalPlayerController() && MatchEndWidgetClass && !MatchEndWidget)
+	{
+		MatchEndWidget = CreateWidget<UUserWidget>(this, MatchEndWidgetClass);
+
+		if (MatchEndWidget)
+		{
+			MatchEndWidget->AddToPlayerScreen(2);
+		}
+	}
 
 	if (IsLocalPlayerController() && ShouldUseTouchControls())
 	{

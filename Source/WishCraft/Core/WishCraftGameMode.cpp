@@ -29,6 +29,17 @@ void AWishCraftGameMode::PreInitializeComponents()
 	Super::PreInitializeComponents();
 }
 
+void AWishCraftGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// The tally lives on the GameState because clients have to read it; hand it the authored match length.
+	if (AWishCraftGameState* WishGameState = GetGameState<AWishCraftGameState>())
+	{
+		WishGameState->ServerResetScores(MaxRounds);
+	}
+}
+
 void AWishCraftGameMode::HandlePlayerDeath(APawn* DeadPawn, AActor* Killer)
 {
 	if (!HasAuthority() || !DeadPawn)
@@ -44,16 +55,19 @@ void AWishCraftGameMode::HandlePlayerDeath(APawn* DeadPawn, AActor* Killer)
 
 	if (KillerController && KillerController != VictimController)
 	{
-		int32& KillerScore = Scores.FindOrAdd(TWeakObjectPtr<APlayerController>(KillerController));
-		KillerScore++;
+		AWishCraftGameState* WishGameState = GetGameState<AWishCraftGameState>();
+		const bool bWon = WishGameState && WishGameState->ServerRecordKill(KillerController->PlayerState);
 
 		UE_LOG(LogSandbox, Log, TEXT("%s killed %s (score %d/%d)"),
-			*GetNameSafe(KillerController), *GetNameSafe(DeadPawn), KillerScore, ScoreLimit);
+			*GetNameSafe(KillerController), *GetNameSafe(DeadPawn),
+			WishGameState ? WishGameState->GetKills(KillerController->PlayerState) : 0,
+			WishGameState ? WishGameState->GetRoundsToWin() : MaxRounds);
 
-		if (KillerScore >= ScoreLimit)
+		if (bWon)
 		{
 			bMatchOver = true;
-			UE_LOG(LogSandbox, Log, TEXT("Match over - %s reached %d kills"), *GetNameSafe(KillerController), ScoreLimit);
+			UE_LOG(LogSandbox, Log, TEXT("Match over - %s took the majority of %d rounds"),
+				*GetNameSafe(KillerController), MaxRounds);
 		}
 	}
 	else
@@ -107,4 +121,30 @@ void AWishCraftGameMode::RespawnPlayer(APlayerController* PlayerController)
 	}
 
 	UE_LOG(LogSandbox, Log, TEXT("%s respawned as %s"), *GetNameSafe(PlayerController), *GetNameSafe(NewPawn));
+}
+
+void AWishCraftGameMode::RestartMatch()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// Clear the gate first: RespawnPlayer refuses while it is set
+	bMatchOver = false;
+
+	if (AWishCraftGameState* WishGameState = GetGameState<AWishCraftGameState>())
+	{
+		WishGameState->ServerResetScores(MaxRounds);
+	}
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* PlayerController = It->Get())
+		{
+			RespawnPlayer(PlayerController);
+		}
+	}
+
+	UE_LOG(LogSandbox, Log, TEXT("Rematch - scores cleared, everyone back in"));
 }

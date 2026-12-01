@@ -59,10 +59,21 @@ public:
 
 	/**
 	 * This player's preferred camera. Held on the controller so a respawn does not reset it, and deliberately
-	 * NOT replicated: each player picks their own view. Defaults to the shared framing camera.
+	 * not applied to anyone else's screen: each player picks their own view. Defaults to the shared framing camera.
+	 * Replicated only so the server knows which camera that player is looking through when it resolves aim.
 	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Camera")
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Camera")
 	bool bPrefersSharedCamera = true;
+
+	/** Server only: records the choice a client made locally, which never arrives on its own. */
+	UFUNCTION(Server, Reliable)
+	void ServerSetPrefersSharedCamera(bool bPrefersShared);
+
+	/** Ends the current match from any screen: the server clears the tally and respawns everyone. */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Match")
+	void ServerRestartMatch();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Console: Rules "fireballs and invisibility only" */
 	UFUNCTION(Exec)
@@ -133,6 +144,20 @@ protected:
 	/** Widget blueprint the host uses to type rules. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rules")
 	TSubclassOf<UUserWidget> RuleWidgetClass;
+
+	/** Match score widget, created once for every local player. */
+	UPROPERTY(EditDefaultsOnly, Category = "Match")
+	TSubclassOf<UUserWidget> ScoreWidgetClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> ScoreWidget;
+
+	/** End-of-match screen, created once for every local player and collapsed until someone wins. */
+	UPROPERTY(EditDefaultsOnly, Category = "Match")
+	TSubclassOf<UUserWidget> MatchEndWidgetClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> MatchEndWidget;
 
 	/** Local confirmation tone when a rule is accepted. Empty plays nothing. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rules")

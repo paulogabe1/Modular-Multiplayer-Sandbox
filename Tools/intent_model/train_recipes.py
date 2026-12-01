@@ -32,11 +32,77 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from recipe_schema import ATOMS, DELIVERIES, ELEMENTS, FORMS, SHAPES, SPACE, assemble, canonical
+from recipe_schema import (
+    ATOMS,
+    DELIVERIES,
+    EFFECT_TYPES,
+    ELEMENTS,
+    FORMS,
+    SHAPES,
+    SPACE,
+    STATUS_TEMPLATES,
+    assemble,
+    canonical,
+)
 from train import Encoder, Vocab, normalise
 
 HERE = Path(__file__).parent
 NGRAM_BUCKETS = 2048  # must agree with train.py, which owns the trigram bank
+
+# The words the game itself names, lowercased to match `normalise`: what an unspaced phrase is cut on.
+SEGMENT_TERMS = tuple(
+    sorted(
+        {
+            word.lower()
+            for word in {
+                *ELEMENTS,
+                *DELIVERIES,
+                *SHAPES,
+                *(form for form in FORMS if form),
+                *EFFECT_TYPES,
+                *STATUS_TEMPLATES,
+            }
+        },
+        key=len,
+        reverse=True,
+    )
+)
+
+
+def segment_known_words(text: str, known) -> str:
+    """Space the ability words out of an unspaced phrase: `firefist` -> `fire fist`.
+
+    `split_compound_words` needs every part to be a word the model already knows, so `firefist`
+    stays one out-of-vocabulary token -- there is no `fist` in the vocabulary -- and the element
+    head answers from trigram noise. The dimension words are known by construction, so they are
+    what to cut on; whatever is left over is junk the encoder can ignore. Words the vocabulary
+    already holds are left alone, which keeps ordinary sentences untouched.
+    """
+    pieces: list[str] = []
+    for word in normalise(text):
+        pieces.extend([word] if word in known else _cut_terms(word))
+    return " ".join(pieces)
+
+
+def _cut_terms(word: str) -> list[str]:
+    """Longest term first, left to right, so `pointed` beats `point` and nothing is cut twice."""
+    out: list[str] = []
+    leftover = ""
+    i = 0
+    while i < len(word):
+        term = next((candidate for candidate in SEGMENT_TERMS if word.startswith(candidate, i)), None)
+        if term is None:
+            leftover += word[i]
+            i += 1
+            continue
+        if leftover:
+            out.append(leftover)
+            leftover = ""
+        out.append(term)
+        i += len(term)
+    if leftover:
+        out.append(leftover)
+    return out
 
 # ---------------------------------------------------------------- tensors
 
@@ -227,6 +293,7 @@ def decode_row(model: RecipeModel, vocab: Vocab, space, text: str, threshold: fl
     or when assembly produced no effect at all.
     """
     device = next(model.parameters()).device
+    text = segment_known_words(text, vocab.index)
     ids = torch.tensor([vocab.encode(text, split_compounds=True)], dtype=torch.long, device=device)
     logits = model(ids)
 

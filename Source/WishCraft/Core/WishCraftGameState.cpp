@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Core/WishCraftGameState.h"
 
@@ -9,7 +9,9 @@
 #include "Core/WishCraftPlayerController.h"
 #include "Data/RulesetDataAsset.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerState.h"
 #include "Net/UnrealNetwork.h"
+#include "TimerManager.h"
 
 AWishCraftGameState::AWishCraftGameState()
 {
@@ -24,6 +26,10 @@ void AWishCraftGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AWishCraftGameState, Ruleset);
+	DOREPLIFETIME(AWishCraftGameState, Scores);
+	DOREPLIFETIME(AWishCraftGameState, MaxRounds);
+	DOREPLIFETIME(AWishCraftGameState, bMatchOver);
+	DOREPLIFETIME(AWishCraftGameState, MatchWinner);
 }
 
 void AWishCraftGameState::BeginPlay()
@@ -47,7 +53,7 @@ void AWishCraftGameState::BeginPlay()
 		if (!Rules->IsLoadoutValid(Rules->DefaultLoadout, Errors))
 		{
 			UE_LOG(LogRecipe, Warning, TEXT("The ruleset's default loadout does not validate: %s"),
-				*FString::Join(Errors, TEXT(" ")));
+			       *FString::Join(Errors, TEXT(" ")));
 		}
 
 		ServerSetRuleset(Rules->DefaultLoadout);
@@ -57,13 +63,13 @@ void AWishCraftGameState::BeginPlay()
 	// Fallback for a ruleset that has no authored loadout: the single recipe in project settings.
 	const URecipeSettings* Settings = GetDefault<URecipeSettings>();
 	const UAbilityRecipeDataAsset* Seeded = Settings && !Settings->DefaultRecipe.IsNull()
-		? Settings->DefaultRecipe.LoadSynchronous()
-		: nullptr;
+		                                        ? Settings->DefaultRecipe.LoadSynchronous()
+		                                        : nullptr;
 
 	if (!Seeded)
 	{
 		UE_LOG(LogRecipe, Warning, TEXT("No seed recipe is set; the match starts with an empty loadout. "
-			"Project Settings > Game > WishCraft Recipes > Default Recipe."));
+			       "Project Settings > Game > WishCraft Recipes > Default Recipe."));
 		return;
 	}
 
@@ -88,7 +94,7 @@ void AWishCraftGameState::ServerSetRuleset(const TArray<FAbilityRecipe>& InRecip
 void AWishCraftGameState::OnRep_Ruleset()
 {
 	UE_LOG(LogRecipe, Log, TEXT("Ruleset replicated: %s"),
-		*FString::JoinBy(Ruleset, TEXT(", "), [](const FAbilityRecipe& Recipe) { return Recipe.ToString(); }));
+	       *FString::JoinBy(Ruleset, TEXT(", "), [](const FAbilityRecipe& Recipe) { return Recipe.ToString(); }));
 
 	BroadcastRulesetChanged();
 }
@@ -114,4 +120,210 @@ void AWishCraftGameState::BroadcastRulesetChanged()
 			Manager->ApplyRuleset(Ruleset);
 		}
 	}
+}
+
+void AWishCraftGameState::ServerResetScores(int32 InMaxRounds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	MaxRounds = FMath::Max(1, InMaxRounds);
+	Scores.Reset();
+	bMatchOver = false;
+	MatchWinner = nullptr;
+
+	// The server never receives its own replication callback, so drive the change here.
+	OnRep_MatchState();
+}
+
+bool AWishCraftGameState::ServerRecordKill(APlayerState* Killer)
+{
+	if (!HasAuthority() || !Killer || bMatchOver)
+	{
+		return false;
+	}
+
+	FMatchScore* Entry = Scores.FindByPredicate([Killer](const FMatchScore& Score) { return Score.Player == Killer; });
+	if (!Entry)
+	{
+		Entry = &Scores.AddDefaulted_GetRef();
+		Entry->Player = Killer;
+	}
+
+	Entry->Kills++;
+
+	if (Entry->Kills >= GetRoundsToWin())
+	{
+		bMatchOver = true;
+		MatchWinner = Killer;
+	}
+
+	OnRep_MatchState();
+
+	return bMatchOver;
+}
+
+int32 AWishCraftGameState::GetRoundsToWin() const
+{
+	// One past half: a 3 round match is won at 2, a 10 round match at 6.
+	return MaxRounds / 2 + 1;
+}
+
+int32 AWishCraftGameState::GetKills(APlayerState* Player) const
+{
+	const FMatchScore* Entry = Player
+		                           ? Scores.FindByPredicate([Player](const FMatchScore& Score)
+		                           {
+			                           return Score.Player == Player;
+		                           })
+		                           : nullptr;
+
+	return Entry ? Entry->Kills : 0;
+}
+
+int32 AWishCraftGameState::GetPlayerKillsAt(int32 Index) const
+{
+	if (!PlayerArray.IsValidIndex(Index) || !PlayerArray[Index])
+	{
+		return 0;
+	}
+
+	APlayerState* Player = PlayerArray[Index];
+	const FMatchScore* Entry = Scores.FindByPredicate(
+		[Player](const FMatchScore& Score) { return Score.Player == Player; });
+
+	return Entry ? Entry->Kills : 0;
+}
+
+int32 AWishCraftGameState::IndexOfPlayer(const APlayerState* Player) const
+{
+	if (!Player)
+	{
+		return INDEX_NONE;
+	}
+
+	return PlayerArray.IndexOfByPredicate(
+		[Player](const TObjectPtr<APlayerState>& Entry) { return Entry == Player; });
+}
+
+FText AWishCraftGameState::GetPlayerLabel(int32 Index) const
+{
+	if (!PlayerArray.IsValidIndex(Index))
+	{
+		return FText::GetEmpty();
+	}
+
+	return FText::FromString(FString::Printf(TEXT("Player %d"), Index + 1));
+}
+
+FText AWishCraftGameState::GetPlayerDeviceName(int32 Index) const
+{
+	if (!PlayerArray.IsValidIndex(Index) || !PlayerArray[Index])
+	{
+		return FText::GetEmpty();
+	}
+
+	return FText::FromString(PlayerArray[Index]->GetPlayerName());
+}
+
+FText AWishCraftGameState::GetPlayerScoreText(int32 Index) const
+{
+	const FText Label = GetPlayerLabel(Index);
+	if (Label.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+
+	const int32 PlayerKills = GetPlayerKillsAt(Index);
+
+	// The two cards mirror around the divider, so the score always sits beside it.
+	return FText::FromString(FString::FromInt(PlayerKills));
+}
+
+FText AWishCraftGameState::GetScoreText() const
+{
+	// Driven by the roster rather than the tally: the board has to read 0 - 0 before the first kill lands.
+	if (PlayerArray.Num() == 0)
+	{
+		return FText::FromString(FString::Printf(TEXT("%d rounds"), MaxRounds));
+	}
+
+	TArray<FString> Parts;
+	for (int32 Index = 0; Index < PlayerArray.Num(); ++Index)
+	{
+		const FText Line = GetPlayerScoreText(Index);
+		if (!Line.IsEmpty())
+		{
+			Parts.Add(Line.ToString());
+		}
+	}
+
+	return FText::FromString(FString::Join(Parts, TEXT("   |   ")));
+}
+
+FText AWishCraftGameState::GetResultText() const
+{
+	if (!bMatchOver)
+	{
+		return FText::GetEmpty();
+	}
+
+	return FText::FromString(FString::Printf(TEXT("MATCH OVER  -  %s"), *GetWinnerText().ToString()));
+}
+
+FText AWishCraftGameState::GetScoreLine(int32 Index) const
+{
+	return GetPlayerScoreText(Index);
+}
+
+FText AWishCraftGameState::GetWinnerText() const
+{
+	if (!bMatchOver)
+	{
+		return FText::GetEmpty();
+	}
+
+	const int32 WinnerIndex = IndexOfPlayer(MatchWinner);
+	if (WinnerIndex == INDEX_NONE)
+	{
+		return FText::FromString(TEXT("Nobody wins"));
+	}
+
+	return FText::FromString(FString::Printf(TEXT("%s wins"), *GetPlayerLabel(WinnerIndex).ToString()));
+}
+
+void AWishCraftGameState::AddPlayerState(APlayerState* PlayerState)
+{
+	Super::AddPlayerState(PlayerState);
+
+	// The board is driven by the roster, so joining is a change. A remote PlayerState arrives without
+	// its name - that replicates a moment later - hence the second broadcast.
+	OnMatchStateChanged.Broadcast();
+
+	if (UWorld* World = GetWorld())
+	{
+		FTimerHandle DeferredRefresh;
+		World->GetTimerManager().SetTimer(DeferredRefresh,
+		                                  FTimerDelegate::CreateWeakLambda(this, [this]()
+		                                  {
+			                                  OnMatchStateChanged.Broadcast();
+		                                  }), 0.75f, false);
+	}
+}
+
+void AWishCraftGameState::RemovePlayerState(APlayerState* PlayerState)
+{
+	Super::RemovePlayerState(PlayerState);
+
+	OnMatchStateChanged.Broadcast();
+}
+
+void AWishCraftGameState::OnRep_MatchState()
+{
+	UE_LOG(LogRecipe, Log, TEXT("Match state: %s%s"), *GetScoreText().ToString(),
+	       bMatchOver ? TEXT(" (over)") : TEXT(""));
+
+	OnMatchStateChanged.Broadcast();
 }
