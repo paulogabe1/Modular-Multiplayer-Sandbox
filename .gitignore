@@ -79,4 +79,4 @@ DerivedDataCache/*
 __pycache__/
 *.pyc
 
-Docs/BuildJournal.md
+Docs/*
