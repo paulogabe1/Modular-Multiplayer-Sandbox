@@ -1,18 +1,14 @@
 """Score the trained model against the shipped keyword parser.
 
-Four questions, in the order they matter:
-
 1. Does it beat the keyword baseline on phrasing it never saw? (`golden.jsonl`)
-2. Does it generalise beyond the template families it trained on? (`test.jsonl`, split
-   by whole family, so no near-duplicate sentences leak across the line)
-3. Where exactly does it go wrong? (per-parameter confusion matrix -- this is what
-   step 7 of the plan feeds back into the generator)
+2. Does it generalise beyond the template families it trained on? (`test.jsonl`, split by
+   whole family so no near-duplicates leak across the line)
+3. Where does it go wrong? (per-parameter confusion matrix)
 4. Can it detect an ability that was never in its training set? (`test_heldout.jsonl`)
 
-The baseline is a faithful port of `URuleParserLibrary::ParseRuleText`: lowercase,
-strip spaces/hyphens/underscores, then substring-match each token's name or any of its
-keywords. It has no negation and no parameters, so it always answers all-default.
-Scoring a weaker baseline than the one actually shipped would make this report a lie.
+The baseline is a faithful port of `URuleParserLibrary::ParseRuleText`: lowercase, strip
+space/hyphen/underscore, then substring-match each token's name or keywords. Scoring a weaker
+baseline than the one actually shipped would make this report a lie.
 
 Usage:
     python evaluate.py                       # uses model.pt
@@ -99,10 +95,8 @@ def model_intents(
     count, candidates = probabilities.shape
     slots = tensors.param_slots
     phrase_ex = phrase.unsqueeze(1).unsqueeze(2).expand(count, candidates, slots, -1)
-    # The context depends on (row, candidate, parameter) and nothing else, so each
-    # parameter slot is attended separately. Expanding the key/value sequence across the
-    # whole (rows x candidates x slots) grid instead costs ~170 MB at 1,166 rows for no
-    # arithmetic gain -- the same matmuls, 12x the memory.
+    # Each parameter slot is attended separately, so the kv sequence is never expanded across
+    # the (rows x candidates x slots) grid: same matmuls, ~170 MB less at 1,166 rows.
     param_grid = param_vectors.expand(count, candidates, slots, -1)
     context_by_slot = [
         model.attend(
@@ -178,16 +172,12 @@ def bucket_head_report(
 ) -> dict:
     """The two bucket questions measured separately, on a representative split.
 
-    `score()` reports a single bucket accuracy, and that number is dominated by `default`:
-    about 85% of labels are `default`, so a head that answers `default` unconditionally
-    scores ~0.85 while having learned nothing about direction. Factorising the head makes
-    the two questions measurable on their own, and this is what says whether direction was
-    learned at all -- and how far above the always-most-common rate.
+    `score()`'s single bucket accuracy is dominated by `default` (~85% of labels), so a head
+    that answers `default` unconditionally scores ~0.85 having learned nothing. Factorising
+    makes the two questions measurable on their own.
 
-    Deliberately not measured on `valid.jsonl`. That split is the reduce-only families, so
-    its moved labels are ~85% `lower`; a model trained on the full mix scores near zero
-    there for reasons that have nothing to do with skill. An earlier measurement on that
-    split produced exactly that false conclusion.
+    Deliberately not measured on `valid.jsonl`: its moved labels are ~85% `lower`, so a model
+    trained on the full mix scores near zero there for reasons unrelated to skill.
     """
     tensors = Tensors(catalogue, token_names, vocab)
     phrase_ids = torch.tensor([vocab.encode(row["text"]) for row in rows], dtype=torch.long)
@@ -271,9 +261,8 @@ def as_label(intent: dict, catalogue: dict) -> tuple[frozenset, dict]:
 def score(rows: list[dict], intents: list[dict], catalogue: dict) -> dict:
     """Token-set exact, intent exact, and bucket accuracy split by whether the set was right.
 
-    Bucket accuracy measured across every row is not interpretable on its own: a row whose
-    token set is wrong drags its buckets in regardless of whether the bucket head was right
-    about the ability it DID name. `bucket_accuracy_on_token_match` is the number that says
+    Across every row, bucket accuracy is not interpretable on its own: a row whose token set
+    is wrong drags its buckets in regardless. `bucket_accuracy_on_token_match` is what says
     whether the bucket head works, separated from whether presence works.
     """
     token_hits = 0
@@ -351,8 +340,8 @@ def score(rows: list[dict], intents: list[dict], catalogue: dict) -> dict:
             }
             for family, stats in sorted(per_family.items())
         },
-        # Stored as records, not a dict keyed by (truth, predicted) tuples: JSON object
-        # keys must be strings, so the tuple form raised TypeError on write.
+        # Records, not a dict keyed by (truth, predicted) tuples: JSON object keys must be
+        # strings, so the tuple form raised TypeError on write.
         "confusion": [
             {"parameter": param, "truth": truth, "predicted": predicted, "count": count}
             for param, counter in confusion.items()
@@ -370,8 +359,7 @@ def held_out_report(
 ) -> dict:
     """Detection rate for a token the model never trained on, plus its false-positive rate.
 
-    Detection without a false-positive number is not a result: a model that says yes to
-    everything would score 100% here.
+    A model that says yes to everything would score 100% on detection alone.
     """
     detected = sum(
         1 for row, intent in zip(rows, intents)
@@ -397,9 +385,8 @@ def held_out_report(
 def print_families(label: str, baseline: dict, neural: dict) -> None:
     """Per-family intent exact, token-set exact and bucket accuracy, baseline against model.
 
-    A single averaged score cannot say whether the model loses everywhere or collapses on
-    two families, and cannot separate a presence failure from a bucket failure. Both matter:
-    they have completely different fixes.
+    An averaged score cannot say whether the model loses everywhere or collapses on two
+    families, and cannot separate a presence failure from a bucket failure -- different fixes.
     """
     families = sorted(set(baseline.get("per_family", {})) | set(neural.get("per_family", {})))
     if not families:
@@ -432,11 +419,9 @@ def print_report(label: str, result: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate the intent model.")
     parser.add_argument("--checkpoint", default=str(HERE / "model.pt"))
-    # Matches what `serve.py` ships (`INTENT_CONFIDENCE`, default "0.50"). Evaluating at a
-    # different floor than production reports numbers that describe a configuration nothing
-    # runs. The floor was 0.8 until P40 swept it: 0.8 was a convention, and across 0.80 ->
-    # 0.30 the live-subset decode is flat above 0.50 while the invented-token count climbs
-    # below it (`Saved/sweep_floor.log`).
+    # Matches serve.py's INTENT_CONFIDENCE. The floor was a convention at 0.8 until P40 swept
+    # it: across 0.80 -> 0.30 the live-subset decode is flat above 0.50 while invented tokens
+    # climb below it (`Saved/sweep_floor.log`).
     parser.add_argument("--confidence", type=float, default=0.50)
     parser.add_argument("--report", default=str(HERE / "eval_report.json"))
     args = parser.parse_args()
@@ -445,9 +430,8 @@ def main() -> None:
     held_out = catalogue.get("held_out_token")
     model, vocab = load_checkpoint(args.checkpoint)
 
-    # Training saw every catalogue row except the held-out one. Evaluation adds it back,
-    # with no retraining, which is the whole point: the row is the only thing that
-    # changed between the two runs.
+    # Training saw every catalogue row except the held-out one. Evaluation adds it back with
+    # no retraining -- that row is the only thing that differs between the two runs.
     trained_on = torch.load(
         args.checkpoint, map_location="cpu", weights_only=False
     ).get("token_names")

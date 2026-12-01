@@ -1,20 +1,17 @@
 """Synthesise the intent dataset from catalogue.json.
 
-Nothing here names an ability or a parameter: token surface words come from each
-token's `keywords` in the catalogue, and parameter surface words are derived from the
-parameter's own name by camel-case splitting plus a shared intensity vocabulary. That
-is what makes the pipeline vocabulary-agnostic -- add a row to the table and the
-generator already knows how to talk about it.
+Nothing here names an ability or a parameter: token surface words come from each token's
+`keywords`, parameter surface words from camel-case splitting plus a shared intensity
+vocabulary. Adding a row to the table is all it takes for the generator to talk about it.
 
-Label space is deliberately small: presence (which tokens) plus one bucket per
-parameter. `schema.validate_selection` is consulted on every sample, so a generated
-row can never describe a loadout the game would reject.
+Label space is deliberately small: presence (which tokens) plus one bucket per parameter.
+`schema.validate_selection` is consulted on every sample, so a generated row can never
+describe a loadout the game would reject.
 
-Splitting is by whole template family, never by example. Random example splits put
-near-identical sentences on both sides of the line and report a score that means
-nothing; withholding families measures generalisation to phrasing that was not
-trained. One token (`held_out_token`) is withheld from training entirely and gets its
-own file, which is the measurement of the vocabulary-agnostic claim.
+Splitting is by whole template family, never by example: random example splits put
+near-identical sentences on both sides of the line and report a score that means nothing.
+One token (`held_out_token`) is withheld from training entirely and gets its own file, which
+is the measurement of the vocabulary-agnostic claim.
 
 Usage:
     python generate_dataset.py                # default sizes, seed 20261108
@@ -42,9 +39,8 @@ from schema import (
 
 OUT_DIR = Path(__file__).parent
 
-# Bucket prior. Heavier on `default` because that is what real phrasing does: most
-# rules name abilities and leave the numbers alone. A uniform prior would teach the
-# model to invent intensity that nobody asked for.
+# Heavier on `default` because that is what real phrasing does: most rules name abilities and
+# leave the numbers alone. A uniform prior would teach the model to invent intensity.
 BUCKET_WEIGHTS = {
     "much_lower": 0.07,
     "lower": 0.13,
@@ -53,9 +49,8 @@ BUCKET_WEIGHTS = {
     "max": 0.08,
 }
 
-# Shared intensity vocabulary. Applied to any parameter, known or not, which is why a
-# brand-new parameter name needs no new templates. `schema.bucket_to_value` gives the
-# exact value so the adjectives stay honest: "higher" really is double the default.
+# Applied to any parameter, known or not, so a brand-new name needs no new templates.
+# `schema.bucket_to_value` gives the exact value, so "higher" really is double the default.
 GENERIC_INTENSITY = {
     "much_lower": ["way less", "much less", "almost no", "barely any", "hardly any"],
     "lower": ["less", "lower", "reduced", "smaller"],
@@ -64,8 +59,7 @@ GENERIC_INTENSITY = {
     "max": ["maximum", "max", "as much as possible", "the most"],
 }
 
-# Curated extras for parameters that exist today. Looked up first, generic pool is the
-# fallback, so this table is a nicety rather than a dependency.
+# Curated extras for parameters that exist today. Looked up first, generic pool as fallback.
 CURATED_INTENSITY = {
     "Damage": {
         "much_lower": ["barely any damage", "almost no damage"],
@@ -117,13 +111,10 @@ CURATED_INTENSITY = {
     },
 }
 
-# Bare adjectives, one word that can sit in a sentence WITHOUT the parameter name after
-# it. CURATED_INTENSITY cannot be reused for that: its entries are phrase-shaped ("faster
-# projectiles"), so dropping one into "make the fireball stronger and ___" produced
-# "stronger and faster projectiles". That is why the first two-parameter family taught the
-# model nothing about "stronger and faster fireballs" -- and why the plain words a player
-# types ("strong", "fast") were absent from the corpus entirely. Positive and comparative
-# forms are both listed, because both get typed.
+# Bare adjectives: one word that can sit in a sentence WITHOUT the parameter name after it.
+# CURATED_INTENSITY cannot be reused -- its entries are phrase-shaped ("faster projectiles"),
+# so dropping one in produced "stronger and faster projectiles" instead of "fireballs".
+# Positive and comparative forms are both listed, because both get typed.
 CURATED_BARE = {
     "Damage": {
         "much_lower": ["feeble", "much weaker"],
@@ -175,20 +166,13 @@ CURATED_BARE = {
     },
 }
 
-# A speed adjective is the one place in this vocabulary where a bucket word and an ability
-# name are the same surface word. "faster" is how a player asks for more ProjectileSpeed on
-# the fireball, and it is also listed as a SpeedBoost keyword in the catalogue -- so the two
-# readings disagree about PRESENCE, not merely about direction.
-#
-# Measured on the P19 train split, 1,495 of 7,788 rows contain one of these words and the
-# label splits 820 SpeedBoost / 675 not. Per word it is worse than a coin flip for the one
-# that matters: "faster" appears in 122 SpeedBoost rows and 164 non-SpeedBoost rows. A word
-# present half the time cannot carry presence, so the model fell back to the token text --
-# where "faster" literally IS a SpeedBoost keyword -- and equipped SpeedBoost for
-# "stronger and faster fireballs".
-#
-# The fix cannot be to stop saying the word: it is the word players type. The fix is to make
-# the NOUN decide, which is what `fam_param_speed_contrast` does.
+# The one place a bucket word and an ability name are the same surface word: "faster" asks
+# for more ProjectileSpeed on the fireball and is also a SpeedBoost keyword, so the two
+# readings disagree about PRESENCE, not merely direction. On P19, "faster" appeared in 122
+# SpeedBoost rows and 164 non-SpeedBoost ones -- a word present half the time cannot carry
+# presence, so the model fell back to the token text, where it literally IS a keyword. The
+# fix is not to stop saying the word (it is what players type) but to make the NOUN decide,
+# which is what `fam_param_speed_contrast` does.
 SPEED_ADJECTIVES = {
     "much_lower": ["much slower", "crawling", "barely moving"],
     "lower": ["slower", "slow"],
@@ -197,14 +181,11 @@ SPEED_ADJECTIVES = {
 }
 
 # Words that are adjectives here, so they can never BE the ability's name inside a frame
-# that is already using them as an adjective ("make the faster faster"). NOTE: the family
-# below does not consult this set -- it names abilities by display name only -- but the set
-# documents which catalogue keywords are adjectives rather than names.
+# already using them as an adjective ("make the faster faster").
 SPEED_ADJECTIVE_WORDS = {"fast", "faster", "quick", "quicker", "rapid", "slow", "slower"}
 
-# Adjective pairs that pull two parameters in opposite directions but both upward.
-# This is the family the "punchy but slow fireballs" case needs: no single-keyword
-# matcher can express "more damage AND longer cooldown" from one sentence.
+# Adjective pairs that pull two parameters in opposite directions, both upward -- the
+# "punchy but slow fireballs" case no single-keyword matcher can express.
 CONFLICT_PAIRS = [
     ("punchy", "slow"),
     ("strong", "slow"),
@@ -217,18 +198,14 @@ CONFLICT_PAIRS = [
 # ---------------------------------------------------------------- abstain data
 
 
-# Phrases in this block have the *shape* of a request and name no ability at all. Until
-# P15 the generator had no such rows, so every training sentence mentioned at least one
-# candidate and the model learned to read template vocabulary ("make", "give me",
-# "reduce", "higher") as evidence about *which* ability was meant. That is why
-# "make me a sandwich" came back as SpeedBoost at 1.000 confidence: `make` is in
-# hundreds of legitimate rows and nothing had ever taught the model that template words
-# alone mean nothing.
+# Phrases in this block have the *shape* of a request and name no ability at all. Without
+# them every training sentence mentioned a candidate, so the model read template vocabulary
+# ("make", "give me") as evidence about *which* ability was meant -- "make me a sandwich"
+# came back as SpeedBoost at 1.000.
 #
-# Deliberately excluded from both lists: parameter words (damage, cooldown, range,
-# duration, multiplier, distance, projectile speed). "make the cooldown lower" with no
-# ability named is a genuinely ambiguous request, not a non-request, and labelling it
-# "nothing" would teach the model to ignore a real signal.
+# Parameter words are deliberately excluded: "make the cooldown lower" with no ability named
+# is genuinely ambiguous, not a non-request, and labelling it "nothing" would teach the model
+# to ignore a real signal.
 DISTRACTOR_NOUNS = [
     "music",
     "volume",
@@ -256,9 +233,8 @@ DISTRACTOR_NOUNS = [
     "field of view",
 ]
 
-# The same intensity adjectives the parameter families use. Reusing them is the point:
-# "the music louder" and "the fireball louder" must not mean different things about the
-# catalogue just because one of them happens to name a candidate.
+# The same adjectives the parameter families use: "the music louder" and "the fireball
+# louder" must not mean different things just because one names a candidate.
 DISTRACTOR_INTENSITY = [
     "higher",
     "lower",
@@ -278,9 +254,9 @@ DISTRACTOR_INTENSITY = [
     "cooler",
 ]
 
-# Off-topic input: no game vocabulary whatsoever. The two phrases the abstain probe
-# measures ("make me a sandwich", "what is the weather tomorrow") are held out on
-# purpose, so the improvement on them is generalisation rather than memorisation.
+# No game vocabulary at all. The two phrases the abstain probe measures ("make me a
+# sandwich", "what is the weather tomorrow") are held out, so improvement on them is
+# generalisation rather than memorisation.
 OOD_TOPICS = [
     "a pizza",
     "a burrito",
@@ -320,9 +296,8 @@ OOD_TOPICS = [
     "the paperwork",
 ]
 
-# Families whose correct label is the empty set. `validate_selection` rejects an empty
-# loadout -- which is right for the game, since there is nothing to equip -- so these
-# rows are exempted from that check in `generate()` and `audit_split()`.
+# `validate_selection` rejects an empty loadout -- right for the game, nothing to equip --
+# so these rows are exempted from that check in `generate()` and `audit_split()`.
 ABSTAIN_FAMILIES = {"abstain_template", "abstain_ood"}
 
 
@@ -334,18 +309,16 @@ def pretty_param(name: str) -> str:
 def build_alias_maps(catalogue: dict) -> dict[str, list[str]]:
     """Surface words that name a token unambiguously.
 
-    A keyword shared with another token is dropped, so `offense` never renders as a
-    name for Fireball and `mobility` never names SpeedBoost -- those words select a
-    category, and a category is a different label. The token's own name is always
-    included, so every token stays nameable even if its keywords collide.
+    A keyword shared with another token is dropped, so `offense` never renders as a name for
+    Fireball and `mobility` never names SpeedBoost -- those select a category, which is a
+    different label. The token's own name is always included.
     """
     keyword_owners: dict[str, set[str]] = {}
     for token in catalogue["tokens"]:
         for keyword in token["keywords"]:
             keyword_owners.setdefault(keyword.lower(), set()).add(token["name"])
 
-    # A category word is not a token name. "defense only" means the Defense category,
-    # not Shield, so `defense` must not survive as an alias for any single token.
+    # "defense only" means the Defense category, not Shield, so `defense` must not survive.
     category_words = {token["category"].lower() for token in catalogue["tokens"]}
 
     aliases: dict[str, list[str]] = {}
@@ -383,10 +356,9 @@ def join_natural(words: list[str]) -> str:
 def noun_form(token_name: str) -> str:
     """The token's plural noun, always taken from its display name.
 
-    Keyword aliases mix nouns and verbs (`protect`, `hasty`, `velocity`), so pluralising
-    them yields `protects`, `hastys`, `velocitys`. Display names are nouns by
-    construction, so "punchy but slow fireballs" is built from the display name while
-    the *detection* of the token still comes from keywords.
+    Keyword aliases mix nouns and verbs (`protect`, `hasty`, `velocity`), so pluralising them
+    yields `protects`, `hastys`, `velocitys`. Display names are nouns by construction, so the
+    sentence is built from the display name while DETECTION still comes from keywords.
     """
     token = CURRENT_TOKENS[token_name]
     display = token.get("display_name") or token_name
@@ -482,9 +454,9 @@ def sample_buckets(
 ) -> dict[str, dict[str, str]]:
     """One bucket per parameter of every present token.
 
-    Parameters the phrase does not talk about are labelled `default` -- they still
-    contribute loss for present tokens, which is how the model learns that silence
-    means "designer default" rather than "something dramatic".
+    Parameters the phrase does not talk about are labelled `default`: they still contribute
+    loss for present tokens, which is how the model learns that silence means "designer
+    default" rather than "something dramatic".
     """
     labels: dict[str, dict[str, str]] = {}
     for name in token_names:
@@ -504,19 +476,14 @@ def sample_buckets(
 def pick_words(rng: random.Random, token_names: list[str] | None = None) -> dict[str, str]:
     """A surface word for EVERY candidate, not just the present ones.
 
-    A complement phrase has to be able to name a token that is absent from the label
-    ("everything except invisibility"), so words cannot be scoped to the present set.
+    A complement phrase has to name a token that is absent from the label ("everything except
+    invisibility"), so words cannot be scoped to the present set.
 
-    A speed adjective is never handed back as a NAME (P39). `fast`, `faster`, `quick`,
-    `quicker` and `rapid` are SpeedBoost catalogue keywords AND the bare adjectives for a
-    higher ProjectileSpeed / a lower Cooldown, so a name slot that accepts one asserts
-    presence with a word that usually means a direction. Measured on corpus v2 that was the
-    single largest residual: 62 wrong-token-set rows, most of them `sneak, faster` and
-    `how about quicker` where the label legitimately contained SpeedBoost and the model
-    dropped it. The adjective still appears in the corpus -- only ever in an adjective
-    slot, where `fam_param_speed_contrast` makes the NOUN decide presence. This mirrors
-    `_equip_word`, which has filtered the same set since P23; `pick_words` was the last
-    name slot that did not.
+    A speed adjective is never handed back as a NAME (P39): `fast`, `faster`, `quick` and
+    `rapid` are SpeedBoost keywords AND bare adjectives for a direction, so a name slot
+    accepting one asserts presence with a word that usually means a direction. Measured on
+    corpus v2 that was the largest residual -- 62 wrong-token-set rows. The adjective still
+    appears, only ever in an adjective slot where the NOUN decides presence.
     """
     return {
         name: rng.choice(
@@ -551,8 +518,8 @@ def sample(rng: random.Random, mentioned_count: int = 1, forced=()) -> Sample:
 
 
 def fam_allow_conversational(rng, s: Sample) -> str:
-    # Singular aliases read fine in an enumeration, and pluralising a verb-ish keyword
-    # is what produced "protects and velocitys". Leave them alone.
+    # Singular aliases read fine in an enumeration; pluralising a verb-ish keyword produced
+    # "protects and velocitys".
     return f"{join_natural([s.words[n] for n in s.tokens])} only"
 
 
@@ -639,16 +606,13 @@ def fam_category_verb(rng, s: Sample) -> str:
 
 
 def _param_single_sentence(rng, s: Sample) -> str:
-    """One ability, one parameter moved — the phrasing follows the bucket.
+    """One ability, one parameter moved -- the phrasing follows the bucket.
 
-    The bucket is the thing the model has to learn, so it is decided in `prepare()` from
-    the bucket prior, never pinned here. Pinning it per family is what broke this: the only
-    clean single-parameter direction the training split ever demonstrated was `higher`, so
-    the head answered `higher` for every parameter of every phrase (measured p ≈ 0.88) and
-    could not reach `max` at all (measured 0.01 even on "maximum damage"). The split now
-    varies the *wording* instead of the label: `prepare()` sets `curated_phrasing`, so the
-    test and valid splits phrase the same buckets through the curated per-parameter
-    vocabulary while training only ever sees the generic pool.
+    The bucket is decided in `prepare()` from the bucket prior, never pinned here. Pinning it
+    per family is what broke this: the training split's only clean direction was `higher`, so
+    the head answered `higher` for every parameter (measured p 0.88) and could not reach `max`
+    at all. `prepare()` instead sets `curated_phrasing`, so test and valid phrase the same
+    buckets through the curated vocabulary while training sees only the generic pool.
     """
     name = s.extra["param_token"]
     param = s.extra["param"]
@@ -657,10 +621,9 @@ def _param_single_sentence(rng, s: Sample) -> str:
     p = pretty_param(param)
 
     # The two splits must be textually disjoint, not merely differently weighted: a test
-    # sentence that also appears verbatim in training measures memorisation. So training and
-    # evaluation use different syntactic frames AND different adjective pools, and a curated
-    # phrase that the generic pool could also produce is filtered out (e.g. "maximum damage"
-    # is in both, so eval drops it).
+    # sentence that also appears in training measures memorisation. So the frames AND the
+    # adjective pools differ, and a curated phrase the generic pool could also produce is
+    # filtered out ("maximum damage" is in both, so eval drops it).
     generic_forms = {f"{w} {p}" for w in GENERIC_INTENSITY[bucket]}
 
     if s.extra.get("curated_phrasing"):
@@ -674,11 +637,9 @@ def _param_single_sentence(rng, s: Sample) -> str:
                 f"make the {p} on {word} twice as much",
             ]
         elif bucket == "much_lower":
-            # Its own frame, not `lower`'s. The two buckets shared
-            # `make the {p} on {word} lower`, so the identical sentence carried two
-            # different answers the moment valid and test both phrased through the curated
-            # vocabulary. Inside one split the de-duplication hid it, which is why it
-            # survived until an audit looked across splits.
+            # Its own frame, not `lower`'s: the two shared `make the {p} on {word} lower`, so
+            # the identical sentence carried two answers once both splits phrased through the
+            # curated vocabulary. Inside one split, de-duplication hid it.
             options = [f"make the {p} on {word} much lower"]
         else:
             options = [f"make the {p} on {word} lower"]
@@ -702,8 +663,8 @@ def _param_single_sentence(rng, s: Sample) -> str:
     return rng.choice(options)
 
 
-# These three names are now historical: they identify the SPLIT (train / test / valid), not
-# the bucket. Kept so per-family tables stay comparable with the numbers already published.
+# Historical names: they identify the SPLIT (train / test / valid), not the bucket. Kept so
+# per-family tables stay comparable with the published numbers.
 def fam_param_single_comparative(rng, s: Sample) -> str:
     return _param_single_sentence(rng, s)
 
@@ -719,18 +680,13 @@ def fam_param_single_reduce(rng, s: Sample) -> str:
 def fam_param_single_max(rng, s: Sample) -> str:
     """One ability, one parameter pushed to its ceiling, in the frames players type.
 
-    Train-only, and it exists because of a live failure rather than a metric. In PIE the
-    request `make the fireball do maximum damage` moved ProjectileSpeed to its maximum as
-    well as Damage. The label shape was fine; the wording was not. `param_single`
-    train draws `max` only through the generic pool (`max damage fireball`), so no
-    training row ever showed the word `maximum` inside a spoken frame, and no row
-    contrasted it with a second parameter that must stay put.
+    Train-only, and it exists because of a live failure: in PIE `make the fireball do maximum
+    damage` moved ProjectileSpeed to its maximum as well as Damage. `param_single` train draws
+    `max` only through the generic pool (`max damage fireball`), so no training row showed the
+    word `maximum` inside a spoken frame.
 
-    Forcing the bucket here does NOT repeat the mistake the `param_single` comment warns
-    about. That warning was about a *split* demonstrating one direction, which made the
-    test family ask for a bucket training had never isolated. `param_single_comparative`
-    still draws all four buckets in train; this family only adds volume and phrasing for
-    the one bucket that is both rare and the one users reach for first.
+    Forcing the bucket here does not repeat the mistake `param_single` warns about -- that was
+    a SPLIT demonstrating one direction. This only adds volume for the rarest bucket.
     """
     name = s.extra["param_token"]
     param = s.extra["param"]
@@ -746,9 +702,8 @@ def fam_param_single_max(rng, s: Sample) -> str:
         f"push the {p} on {word} all the way up",
         f"put the {p} on {word} at the maximum",
     ]
-    # `do maximum damage` is the exact shape that failed in play. It only reads
-    # naturally for the parameters something is actually dealt or thrown with, so it is
-    # gated rather than applied to Duration or Cooldown.
+    # `do maximum damage` is the exact shape that failed in play; it only reads naturally for
+    # parameters something is dealt or thrown with, so it is gated.
     if param in ("Damage", "ProjectileSpeed"):
         options += [
             f"make the {word} do {intensity} {p}",
@@ -760,9 +715,9 @@ def fam_param_single_max(rng, s: Sample) -> str:
 def fam_param_multi_conflict(rng, s: Sample) -> str:
     """Two parameters moved at once, at least one upward.
 
-    The curated half is the family the `punchy but slow fireballs` case needs: an
-    adjective pair, no parameter name spoken at all. The generic half uses whichever
-    two parameters the token happens to have, so a token added later is covered too.
+    The curated half is the `punchy but slow fireballs` case: an adjective pair, no parameter
+    name spoken. The generic half uses whichever two parameters the token has, so a token
+    added later is covered too.
     """
     name = s.extra["param_token"]
     word = s.words[name]
@@ -790,11 +745,10 @@ def _name_word(token_name: str) -> str:
     """The ability's own name, singular and lowercased. Never an adjective, never a verb.
 
     `pick_words` legitimately hands back catalogue keywords, and several of Fireball's are
-    verbs (`shoot`, `fireballing`, `blast`), so a verb frame built from one reads as "the
-    shoot should be quicker". It also hands back `faster` as SpeedBoost's name -- it is a
-    keyword -- which inside a frame that already says "faster" gives "make the faster
-    faster". This family's entire job is that the NOUN carries presence, so it uses the
-    display name and nothing else.
+    verbs (`shoot`, `blast`), so a verb frame built from one reads as "the shoot should be
+    quicker". It also hands back `faster` as SpeedBoost's name, which in a frame already
+    saying "faster" gives "make the faster faster". This family's whole job is that the NOUN
+    carries presence.
     """
     token = CURRENT_TOKENS[token_name]
     return (token.get("display_name") or token_name).lower()
@@ -803,9 +757,9 @@ def _name_word(token_name: str) -> str:
 def _equip_word(rng, token_name: str) -> str:
     """A surface word for the ability that is a NAME, never a speed adjective.
 
-    `pick_words` can return `faster` or `quick` for SpeedBoost, because they are catalogue
-    keywords. The equip family teaches "a name and nothing else changes nothing", so a word
-    that doubles as an intensity adjective would teach precisely the opposite of its label.
+    `pick_words` can return `faster` for SpeedBoost because it is a catalogue keyword. The
+    equip family teaches "a name and nothing else changes nothing", so an adjective would
+    teach the opposite of its label.
     """
     pool = [
         alias
@@ -826,16 +780,13 @@ def _intensity_adjective(rng, param: str, bucket: str) -> str:
 def fam_param_multi_together(rng, s: Sample) -> str:
     """Two parameters pushed the SAME way, in one breath.
 
-    Train-only sibling of `param_multi_agree`. Until now the only two-parameter training
-    family was `param_multi_conflict`, which by construction moves one parameter up and the
-    other down -- so "stronger and faster fireballs", both up and the more natural request,
-    had no training row at all. On the live three-token surface that left the test family
-    at 0.041 exact with bucket accuracy 0.498, a coin flip: two parameters in one sentence
-    was a concept the model had only ever seen split apart.
+    Train-only sibling of `param_multi_agree`. The only other two-parameter training family,
+    `param_multi_conflict`, moves one parameter up and the other down -- so the more natural
+    request, both up, had no training row, and on the live surface the test family sat at
+    0.041 exact.
 
-    Frames are deliberately NOT the test family's `{a} and {b} {noun}` shape. That shape
-    stays unseen so the test split keeps measuring generalisation to a new surface rather
-    than memorisation of this one.
+    Frames are deliberately NOT the test family's `{a} and {b} {noun}` shape, so the test split
+    keeps measuring generalisation to a new surface rather than memorisation of this one.
     """
     name = s.extra["param_token"]
     word = s.words[name]
@@ -849,15 +800,10 @@ def fam_param_multi_together(rng, s: Sample) -> str:
         f"i want {word} that is {first} and {second}",
         f"give me {word} that is {first} and also {second}",
     ]
-    # The "both" frames have to name the BUCKET, not just the direction. `raise both the
-    # cooldown and the damage on fireball` used to be emitted for `higher`/`higher` AND for
-    # `max`/`max` -- identical words, two different answers. The generator's own
-    # de-duplication could not see it because the two rows differed only in the capital of
-    # one alias; `dataset_audit.py` compares case-insensitively across the whole split and
-    # caught three.
-    #
-    # Mixed buckets (one `higher`, one `max`) simply do not get the "both" frames: there is
-    # no single word for the pair, and `adj_a`/`adj_b` above already carry the mixed case.
+    # The "both" frames name the BUCKET, not just the direction: `raise both the cooldown and
+    # the damage` used to serve `higher`/`higher` AND `max`/`max` -- identical words, two
+    # answers, hidden only by a capital letter. Mixed buckets get no "both" frame; `adj_a` and
+    # `adj_b` above already carry that case.
     bucket_a = s.buckets[name][s.extra["param_a"]]
     bucket_b = s.buckets[name][s.extra["param_b"]]
     if bucket_a == bucket_b:
@@ -884,12 +830,10 @@ def fam_param_multi_together(rng, s: Sample) -> str:
     return rng.choice(options)
 
 
-# Noun surfaces for the speed-contrast family, plural and singular listed separately because the
-# frames below inflect ("that are", "the ..."). Widened because the family was out of SURFACE,
-# not out of budget: in P23 it requested 643 rows and realized 312, rejecting 38,268 of 38,580
-# attempts as duplicates. Widening adds rows at the family's existing weight, so it does not
-# divide anyone else's quota -- unlike adding a whole new family, which is the dilution that
-# cost `more duration and more multiplier` in P20.
+# Noun surfaces for the speed-contrast family, plural and singular separately because the frames
+# inflect ("that are", "the ..."). Widened because the family was out of SURFACE, not budget: in
+# P23 it rejected 38,268 of 38,580 attempts as duplicates. Widening adds rows at the family's
+# existing weight, so it does not divide anyone else's quota.
 SPEED_NOUNS: dict[str, tuple[list[str], list[str]]] = {
     "Fireball": (["fireballs", "shots", "blasts"], ["fireball", "shot", "blast"]),
     "SpeedBoost": (["speed boosts", "boosts", "sprints"], ["speed boost", "boost", "sprint"]),
@@ -899,16 +843,13 @@ SPEED_NOUNS: dict[str, tuple[list[str], list[str]]] = {
 def fam_param_speed_contrast(rng, s: Sample) -> str:
     """The same speed word beside two different ability nouns, both labelled honestly.
 
-    Train-only, and it exists because of a measured collision rather than a metric.
-    `faster` is simultaneously the bare adjective for Fireball's ProjectileSpeed and a
-    catalogue keyword for SpeedBoost. On the live surface that made
-    `stronger and faster fireballs` equip SpeedBoost, and `make the fireball strong and
-    fast` equip nothing.
+    Train-only, and it exists because of a measured collision: `faster` is simultaneously the
+    bare adjective for Fireball's ProjectileSpeed and a catalogue keyword for SpeedBoost. On
+    the live surface that made `stronger and faster fireballs` equip SpeedBoost.
 
-    Both halves are rendered from ONE distribution on purpose. Teaching only "speed word
-    -> Fireball" would fix the failing sentence and break `make the speed boost faster`,
-    which works today. Rendering the pair is what makes the noun, rather than the
-    adjective, the thing presence keys on.
+    Both halves are rendered from ONE distribution on purpose -- teaching only "speed word ->
+    Fireball" would fix the failing sentence and break `make the speed boost faster`, which
+    works. Rendering the pair makes the noun, not the adjective, what presence keys on.
     """
     plural = s.extra["speed_plural"]
     singular = s.extra["speed_singular"]
@@ -916,8 +857,8 @@ def fam_param_speed_contrast(rng, s: Sample) -> str:
     adjective = s.extra["speed_adj"]
 
     if s.extra["speed_side"] == "noun":
-        # The adjective sits beside the ability's own noun, which is the shape a player
-        # types when they are not naming a parameter at all.
+        # The adjective sits beside the ability's own noun: the shape a player types when not
+        # naming a parameter at all.
         options = [
             f"{adjective} {plural}",
             f"i want {adjective} {plural}",
@@ -947,26 +888,19 @@ def fam_param_speed_contrast(rng, s: Sample) -> str:
 def fam_equip_only(rng, s: Sample) -> str:
     """An ability named by itself. Every parameter stays `default`.
 
-    Train-only, and measured before it was written. On the P20 corpus, 5,076 of 7,433 train
-    rows name exactly one ability, but only 1,108 of those leave every parameter at
-    `default`, and the five `param_*` families contribute ZERO of them: 3,745
-    single-ability rows move a parameter, and every one of those says so with an intensity
-    word. The plain shape a player types to *equip* something -- "fireball", "stealth" --
-    was therefore thin and outnumbered roughly 13 to 1 by rows where naming an ability also
-    moves it.
+    Train-only, and measured before it was written: on the P20 corpus 1,108 of 5,076
+    single-ability train rows left every parameter at `default`, and the five `param_*`
+    families supplied none of them. The plain shape used to *equip* something was outnumbered
+    roughly 13 to 1 by rows where naming an ability also moves it.
 
-    That is the whole defect. Measured on the shipped P20 service, `fireball` returned
-    ProjectileSpeed LOWER and `stealth` returned Cooldown LOWER, while `invisibility`,
-    `speed boost` and `cloak` were correct -- an unstable split that means the rule was never
-    learned, not merely mis-weighted.
+    On the shipped P20 service `fireball` returned ProjectileSpeed LOWER and `stealth`
+    returned Cooldown LOWER while `invisibility` and `cloak` were correct -- an unstable split,
+    meaning the rule was never learned rather than merely mis-weighted.
     """
     word = s.extra["equip_word"]
-    # No pure `bare word` frame here, deliberately. `allow_terse` holds that exact string in
-    # the TEST split, so rendering it in train intersected the two splits on essentially the
-    # whole alias pool (36 distinct strings) and would have turned allow_terse into a
-    # memorisation check. The framed forms below carry the same label and leave bare names as
-    # the honest generalization test -- if bare still fails after this, that is evidence for
-    # accepting the overlap on purpose, not a guess made in advance.
+    # No pure bare-word frame here, deliberately: `allow_terse` holds that exact string in the
+    # TEST split, so rendering it in train would intersect the splits on the whole alias pool.
+    # The framed forms carry the same label and leave bare names as the honest test.
     return rng.choice(
         [
             f"{word} please",
@@ -1040,14 +974,13 @@ def fam_abstain_ood(rng, s: Sample) -> str:
     )
 
 
-# name, kind, split, renderer. Every kind appears in BOTH train and test so the test
-# score reflects an unseen surface form rather than an unseen concept.
+# name, kind, split, renderer. Every kind appears in BOTH train and test so the test score
+# reflects an unseen surface form rather than an unseen concept.
 #
-# `abstain` is the deliberate exception: train-only. Its rows carry an empty label, so
-# folding them into test.jsonl would move the denominator of every existing metric and
-# break comparability with P13/P14 for no gain. The number worth having is the
-# false-positive rate on distractors the corpus never contains, which
-# `Saved/probe_abstain.py` reports.
+# `abstain` is the exception -- train-only. Its rows carry an empty label, so folding them into
+# test would move the denominator of every metric and break comparability. The number worth
+# having is the false-positive rate on distractors the corpus never contains
+# (`Saved/probe_abstain.py`).
 FAMILIES = [
     ("allow_conversational", "allow_list", "train", fam_allow_conversational),
     ("allow_terse", "allow_list", "test", fam_allow_terse),
@@ -1082,8 +1015,7 @@ FAMILIES = [
 def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | None:
     """Build the Sample a family needs, or None if this draw cannot be rendered."""
     if family_name in ABSTAIN_FAMILIES:
-        # The label is deliberately empty: these phrases name no ability. `Sample` holds
-        # one surface word per token, so with no tokens there are no words.
+        # The label is deliberately empty: these phrases name no ability, so there are no words.
         s = Sample(tokens=[], buckets={}, words={})
         s.extra["noun"] = rng.choice(DISTRACTOR_NOUNS)
         s.extra["intensity"] = rng.choice(DISTRACTOR_INTENSITY)
@@ -1098,9 +1030,8 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         s = sample_factory(rng, mentioned_count=0, forced=members)
         if not all(m in s.tokens for m in members):
             return None
-        # The label is exactly the category's members, so a category word is a
-        # well-defined answer rather than an ambiguous one. Defense is excluded
-        # because its cap of 1 makes "only defense" have two valid answers.
+        # The label is exactly the category's members, so a category word has one answer.
+        # Defense is excluded because its cap of 1 gives "only defense" two valid answers.
         s.tokens = enforce_caps(members, CURRENT_CANDIDATES)
         s.words = pick_words(rng, s.tokens)
         s.buckets = {n: {p: DEFAULT_BUCKET for p in param_ranges(CURRENT_TOKENS[n])} for n in s.tokens}
@@ -1108,8 +1039,7 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         return s
 
     if family_name == "only_suffix":
-        # Terse restriction is genuinely one ability; a plural label would contradict
-        # the word "only", so force a single-token target rather than fake it.
+        # Terse restriction is genuinely one ability; a plural label would contradict "only".
         s = sample_factory(rng, mentioned_count=0)
         s.tokens = [rng.choice(s.tokens)]
         s.words = pick_words(rng, s.tokens)
@@ -1119,9 +1049,8 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         return s
 
     if family_name == "param_single_max":
-        # Train-only sibling of `param_single`, with the bucket pinned to the ceiling. It
-        # sets the same one-token, one-parameter label, and leaves every other parameter
-        # of that token at DEFAULT -- which is the contrast the live failure was missing.
+        # Train-only sibling of `param_single`, bucket pinned to the ceiling. Same one-token
+        # label, other parameters left at DEFAULT -- the contrast the live failure lacked.
         s = sample_factory(rng, mentioned_count=1)
         name = rng.choice(s.tokens)
         params = list(param_ranges(CURRENT_TOKENS[name]))
@@ -1138,16 +1067,14 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         name = rng.choice(s.tokens)
         params = list(param_ranges(CURRENT_TOKENS[name]))
         param = rng.choice(params)
-        # Draw the bucket here and do NOT override it by family. Overriding meant each split
-        # demonstrated exactly one direction — train only ever produced `higher` — so the
-        # test family `param_single_superlative` asked for a bucket no training row showed
-        # in isolation. That is an unseen concept, which the file's own rule forbids.
+        # Draw the bucket here and never override it by family: overriding made each split
+        # demonstrate one direction, so the test family asked for a bucket training never
+        # showed in isolation -- an unseen concept, which this file's rule forbids.
         bucket = rng.choices(
             ["much_lower", "lower", "higher", "max"], weights=[0.15, 0.3, 0.4, 0.15]
         )[0]
-        # The sentence names exactly one ability, so the label must contain exactly one:
-        # a label that quietly equips a token the phrase never mentions is unlearnable
-        # noise, because the same words would have to mean two different things.
+        # The sentence names one ability, so the label must contain exactly one: a label that
+        # quietly equips an unmentioned token is unlearnable noise.
         s.tokens = [name]
         s.buckets = {name: {p: DEFAULT_BUCKET for p in params}}
         s.buckets[name][param] = bucket
@@ -1167,9 +1094,8 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         s.tokens = [name]
         s.buckets = {name: {p: DEFAULT_BUCKET for p in params}}
 
-        # Half the family speaks in adjectives (no parameter name at all), which is
-        # what no single-keyword matcher can express; the rest names parameters so a
-        # token with unfamiliar parameters still gets coverage.
+        # Half the family speaks in adjectives, which no single-keyword matcher can express;
+        # the rest names parameters so a token with unfamiliar parameters gets coverage.
         if "Damage" in params and "Cooldown" in params and rng.random() < 0.5:
             first, second = rng.choice(CONFLICT_PAIRS)
             s.buckets[name]["Damage"] = "higher"
@@ -1225,9 +1151,8 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         s.tokens = [name]
         s.buckets = {name: {p: DEFAULT_BUCKET for p in params}}
         first_param, second_param = rng.sample(params, 2)
-        # Same direction on purpose -- that is the half the conflict family cannot teach.
-        # Downward is included because "cheaper and quicker" is as natural a request as
-        # "stronger and faster", and the bucket head has to tell the two apart.
+        # Same direction on purpose -- the half the conflict family cannot teach. Downward is
+        # included because "cheaper and quicker" is as natural as "stronger and faster".
         up = rng.random() < 0.7
         direction = ["higher", "max"] if up else ["lower", "much_lower"]
         s.buckets[name][first_param] = rng.choices(direction, weights=[0.75, 0.25])[0]
@@ -1243,10 +1168,9 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         return s
 
     if family_name == "param_speed_contrast":
-        # Deliberately about TWO specific (token, parameter) pairs, because that is exactly
-        # where one word means two things: on Fireball "faster" is ProjectileSpeed, on
-        # SpeedBoost it is Multiplier. Both are legal requests with different labels, so
-        # rendering the pair is the contrast.
+        # Deliberately about TWO specific (token, parameter) pairs, because that is where one
+        # word means two things: on Fireball "faster" is ProjectileSpeed, on SpeedBoost it is
+        # Multiplier. Both are legal requests with different labels.
         speed_pairs = [("Fireball", "ProjectileSpeed"), ("SpeedBoost", "Multiplier")]
         speed_pairs = [
             (token, param)
@@ -1260,15 +1184,10 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         s = sample_factory(rng, mentioned_count=1)
         s.tokens = [name]
         s.buckets = {n: {p: DEFAULT_BUCKET for p in params} for n in s.tokens}
-        # Upward dominates because that is what players ask for, but a speed word can also
-        # mean "turn it down", and the direction head has to tell those apart.
-        #
-        # A guard that withheld the downward words on Fireball was tried as P22, to stop
-        # `slow` meaning both ProjectileSpeed-down here and Cooldown-up in
-        # `param_multi_conflict`'s "punchy but slow". It cost more than it bought: probes
-        # 6/13 against P20's 8/13, live intent exact 0.263 against 0.326, and it inverted
-        # `make the speed boost faster` to Multiplier LOWER. Rejected. The phrase it was
-        # guarding is one already-wrong phrase; the damage was five.
+        # Upward dominates because that is what players ask for, but a speed word can also mean
+        # "turn it down" and the direction head must tell those apart. A P22 guard withholding
+        # the downward words on Fireball cost more than it bought -- probes 6/13 against 8/13,
+        # live intent exact 0.263 against 0.326 -- and was rejected.
         bucket = rng.choices(
             ["much_lower", "lower", "higher", "max"], weights=[0.05, 0.2, 0.6, 0.15]
         )[0]
@@ -1289,8 +1208,7 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
 
     if family_name == "equip_only":
         # One ability, no intensity word, every parameter default. `mentioned_count=0` is what
-        # makes the label honest: no parameter is driven, so `sample_buckets` already returns
-        # `default` for all of them and this branch only narrows the token set to one.
+        # keeps the label honest; this branch only narrows the token set to one.
         s = sample_factory(rng, mentioned_count=0)
         name = rng.choice(s.tokens)
         params = list(param_ranges(CURRENT_TOKENS[name]))
@@ -1299,22 +1217,12 @@ def prepare(family_name: str, rng: random.Random, sample_factory) -> Sample | No
         s.extra["equip_word"] = _equip_word(rng, name)
         return s
 
-    # Ten families have no branch above (see `dataset_audit.BUCKETLESS_FAMILIES`), and none
-    # of their renderers prints an intensity word: each builds its sentence from `s.words[n]`
-    # -- the ability aliases -- and fixed frame text. So `mentioned_count` must be 0 here.
-    #
-    # It used to be `rng.choice([0, 1])`, and every draw that landed on 1 pinned a bucket
-    # drawn from BUCKET_WEIGHTS onto a random (token, parameter) pair that the sentence never
-    # mentions. That asserts something the text cannot express: unlearnable by construction,
-    # because the same words would have to mean two different things. Measured on corpus v1
-    # by `dataset_audit.py`: 918 rows across the four splits, 194 of the 1,166 test rows.
-    #
-    # The fix belongs here rather than in the renderers. Those families were designed to
-    # express *presence*, not intensity; inventing intensity phrasing inside them would be a
-    # new family, not a repair, and it would move the surface form the split was seeded on.
-    #
-    # `sample_token_set` picks the token set independently of `mentioned_count`, so this
-    # cannot change which abilities a phrase names -- only the buckets that were the defect.
+    # Ten families have no branch above (see `dataset_audit.BUCKETLESS_FAMILIES`), and none of
+    # their renderers prints an intensity word, so `mentioned_count` must be 0 here. It used to
+    # be `rng.choice([0, 1])`, and every draw landing on 1 pinned a bucket on a (token,
+    # parameter) pair the sentence never mentions -- unlearnable by construction. Measured on
+    # corpus v1: 918 rows across the four splits, 194 of the 1,166 test rows. The fix belongs
+    # here rather than in the renderers, which were designed to express presence, not intensity.
     if family_name in BUCKETLESS_FAMILIES:
         return sample_factory(rng, mentioned_count=0)
 
@@ -1330,9 +1238,8 @@ CURRENT_CANDIDATES: list[str] = []
 PRIORITY: list[str] = []
 CURRENT_FORCED: list[str] = []
 
-# Families with a small surface space cannot fill a large quota, and forcing them to
-# would only produce near-duplicates. Weighting keeps the totals on target instead of
-# letting `only_suffix` (a few hundred possible sentences) dictate the corpus size.
+# Families with a small surface space cannot fill a large quota, and forcing them would only
+# produce near-duplicates. Weighting keeps the totals on target.
 FAMILY_WEIGHTS = {
     "allow_conversational": 1.2,
     "allow_terse": 1.0,
@@ -1345,54 +1252,38 @@ FAMILY_WEIGHTS = {
     "exclude_without": 1.0,
     "category_only": 0.3,
     "category_verb": 0.3,
-    # An equip request changes nothing, and the corpus under-taught that by roughly 13 to 1.
-    # Measured before adding: 1,108 of 5,076 single-ability rows were all-default and the
-    # param_* families supplied none of them. Broad surface (every non-adjective alias x 12
-    # frames), so this weight is spent on rows rather than on duplicate rejections.
+    # An equip request changes nothing, and the corpus under-taught that roughly 13 to 1. Broad
+    # surface (every non-adjective alias x 12 frames), so the weight buys rows not rejections.
     "equip_only": 0.8,
     "param_single_comparative": 1.4,
-    # Ceiling requests are the first thing a player types and were the thinnest slice of
-    # the corpus; the weight is what turns `max` from a rare draw into a covered one.
+    # Ceiling requests are the first thing a player types and were the thinnest slice.
     "param_single_max": 1.0,
     "param_single_superlative": 1.2,
     "param_single_reduce": 1.2,
     "param_multi_conflict": 1.4,
-    # Two parameters agreeing was the one param_multi case with no training coverage; this
-    # weight puts it on par with the conflict family it complements.
+    # Two parameters agreeing had no training coverage; this puts it on par with `conflict`.
     "param_multi_together": 1.2,
     # The speed-adjective collision. P21 dropped this to 0.5 AND raised both param_multi_*
-    # weights, and the result lost 0.054 of live intent exact against P20 while also losing
-    # `make the fireball punchy but slow` outright. Three changes at once, so none of them
-    # was learned from. These are back to P20's values; the only difference now is the
-    # downward-word guard in the prepare branch.
+    # weights at once, losing 0.054 of live intent exact and `make the fireball punchy but
+    # slow` outright -- three changes at once, so none was learned from. Back to P20's values.
     "param_speed_contrast": 1.0,
     "param_multi_agree": 1.2,
     "request_want": 2.55,
     "request_can_we": 1.0,
-    # P44: the one shape the model still drops names on. Every one of the 28 real misses left
-    # after P43 is a phrase whose only content words are ability names ("ball of fire, ghost",
-    # "can we do attack"), and the model does not merely hesitate on them -- 228 of 259 missed
-    # names sit below p 0.02, so no confidence floor can reach them (`Saved/sweep_floor.py` is
-    # flat from 0.30 to 0.80: tokset 0.663 -> 0.643). That shape is 10.9% of train and 22.0%
-    # of test, i.e. the corpus renders it at HALF the density the exam scores it at.
+    # P44: the one shape the model still drops names on. Every real miss left after P43 is a
+    # phrase whose only content words are ability names ("ball of fire, ghost"), and 228 of 259
+    # missed names sit below p 0.02, so no confidence floor reaches them. That shape is 10.9% of
+    # train against 22.0% of test -- the corpus renders it at half the density it is scored at.
     #
     # `request_want` and `equip_only` are its two train-only renderers and carry 730 of the 853
-    # names-only training rows, so the weight goes here. `--train` goes up to 10000 in the same
-    # run, which holds every other family at its P39 row count instead of paying for these two
-    # out of their mass. Measured by `Saved/probe_bare_mass.py`.
-    #
-    # Train-only by construction: neither family has a test or valid twin, and each split draws
-    # from its own seeded stream, so test.jsonl must come out byte-identical
-    # (MD5 36d540b200b2f2d91cce825fa8928cfc). If that hash moves, the exam moved and the
-    # comparison is void -- regenerate with the same seed and check it before training.
+    # names-only training rows. Neither has a test twin and each split draws from its own seeded
+    # stream, so test.jsonl must come out byte-identical (MD5 36d540b200b2f2d91cce825fa8928cfc).
+    # If that hash moves, the exam moved and the comparison is void.
     "equip_only": 2.55,
-    # 5.3% of training rows, and deliberately lopsided. The two abstain kinds do NOT cost
-    # the same: `abstain_ood` ("make me a pizza") shares no vocabulary with a request, so
-    # teaching it is cheap and it carries the user-facing case. `abstain_template`
-    # ("make the music louder") is deliberately maximally confusable with a real request,
-    # which is what makes it effective AND what makes it expensive -- P15 ran it at 6.3%
-    # alongside 2.3% OOD and lost 0.064 token-set exact doing it. So the cheap kind gets
-    # the volume (3.6%) and the expensive kind is kept to 1.8%.
+    # 5.3% of training rows, and deliberately lopsided. `abstain_ood` ("make me a pizza") shares
+    # no vocabulary with a request, so teaching it is cheap. `abstain_template` ("make the music
+    # louder") is maximally confusable, which makes it effective and expensive -- P15 ran it at
+    # 6.3% and lost 0.064 token-set exact. So the cheap kind gets the volume.
     "abstain_template": 0.15,
     "abstain_ood": 0.3,
 }
@@ -1488,8 +1379,8 @@ def audit_split(rows: list[dict], label: str, catalogue: dict, forbidden=()) -> 
     for row in rows:
         names = [entry["name"] for entry in row["tokens"]]
         if row["family"] in ABSTAIN_FAMILIES:
-            # Correct answer is "nothing". A label here would mean the row is teaching the
-            # model to answer a non-request, so it is checked in the opposite direction.
+            # Correct answer is "nothing"; a label here would teach the model to answer a
+            # non-request, so it is checked in the opposite direction.
             if names:
                 problems.append(
                     f"{label}: abstain row carries a label: {row['text']!r}"
@@ -1542,11 +1433,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    # Each split draws from its OWN stream. Until now all of them shared one seeded stream,
-    # so adding or removing a TRAINING family changed the test sentences: the abstain work
-    # shifted the test set, and the control run silently reproduced the P14 corpus instead
-    # of the current one. Every comparison was moving the target it was scored against.
-    # A test split has to be invariant to anything done to training.
+    # Each split draws from its OWN stream. Sharing one meant adding or removing a TRAINING
+    # family changed the test sentences -- every comparison was moving the target it was scored
+    # against. A test split has to be invariant to anything done to training.
     rng = random.Random(args.seed)
     valid_rng = random.Random(args.seed + 1)
     test_rng = random.Random(args.seed + 2)
@@ -1601,11 +1490,10 @@ def main() -> None:
                 f"unrenderable {stats['unrenderable']}, illegal {stats['illegal']})"
             )
 
-    # The held-out split puts the token back in play AND forces it into every label, so
-    # each row measures exactly one thing: can the model detect a token it never trained
-    # on? Only families that name every present token are used -- a parameter family can
-    # carry a token in its label without ever mentioning it, which would score as a miss
-    # by construction and understate the result.
+    # The held-out split puts the token back in play AND forces it into every label, so each row
+    # measures one thing: can the model detect a token it never trained on? Only families that
+    # name every present token are used -- a parameter family can carry a token in its label
+    # without mentioning it, which would score as a miss by construction.
     configure(catalogue, exclude=[], forced=[held_out])
     heldout_families = [f for f in FAMILIES if f[1] in ("allow_list", "only", "request_verb")]
     heldout_budget = allocate(args.heldout, heldout_families)
@@ -1640,10 +1528,8 @@ def main() -> None:
         for line in diagnostics:
             print(f"  {line}")
 
-    # ---- self-audit. Nothing is trusted until it has been checked, and nothing reaches
-    # disk until it has been checked. The write used to happen first, which made these
-    # checks a report nobody reads: a corpus that failed them was already the corpus on
-    # disk, and the next regeneration inherited the defect silently.
+    # ---- self-audit. Nothing reaches disk until it has been checked: the write used to happen
+    # first, which made these checks a report nobody reads.
     corpus = {
         "train": train_rows,
         "valid": valid_rows,
@@ -1651,9 +1537,8 @@ def main() -> None:
         "test_heldout": heldout_rows,
     }
     problems = []
-    # The two textual defects: a label the sentence cannot express, and one sentence
-    # carrying two answers. `dataset_audit` owns the definition; `-` keeps this file's own
-    # structural checks below it in the same list so both block the write.
+    # The two textual defects: a label the sentence cannot express, and one sentence carrying
+    # two answers. `dataset_audit` owns the definition; both block the write.
     problems += find_problems(corpus)
     problems += audit_split(train_rows, "train", catalogue, forbidden=[held_out])
     problems += audit_split(valid_rows, "valid", catalogue, forbidden=[held_out])

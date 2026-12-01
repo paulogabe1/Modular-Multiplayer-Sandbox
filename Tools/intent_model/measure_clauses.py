@@ -1,25 +1,19 @@
 """Measure the deterministic clause rule on the set the game actually ships.
 
-Reports, on the live 3-token subset of `test.jsonl` -- 587 of 1,166 rows on corpus v2:
+On the live 3-token subset of `test.jsonl` (587 of 1,166 rows on corpus v2) this reports:
 
-* the keyword baseline and the P38 checkpoint, for continuity with every earlier number
-* the exclusion rule alone, and the clause rule alone: how many rows each fires on and how many
-  of those it gets right
-* for each rule, that accuracy twice: raw, and on the rows whose text actually determines the
-  label. Without the second figure a weak rule and a noisy corpus look identical, and every
-  hour spent chasing the difference is spent on rows no rule or model could ever answer
-* the composed path twice: what `serve.py` returns (exclusion, then clauses, then the model), and
-  what the game actually applies (that, plus the client's own keyword parser on any empty answer).
-  `WishCraftPlayerController.cpp` runs that fourth layer, so it is shipped behaviour even though it
-  lives outside this directory -- scoring only the service silently understates the game
-* both composed figures a second time on the rows the shipped vocabulary can express at all. The
-  sentence generator draws ability names from six tokens while the live set carries three, so a
-  few rows ask for an ability the game does not have and are unanswerable by anything in here.
-  See `unshippable`; the full 588 are still reported above it so every P39/P40 number reproduces
+* the keyword baseline and the P38 checkpoint, for continuity with earlier numbers
+* each rule alone: how many rows it fires on and how many of those it gets right, raw and on
+  the rows whose text actually determines the label. Without the second figure a weak rule and
+  a noisy corpus look identical
+* the composed path twice: what `serve.py` returns, and what the game applies -- that plus the
+  client's own keyword parser on any empty answer. `WishCraftPlayerController.cpp` runs that
+  fourth layer, so it is shipped behaviour even though it lives outside this directory
+* both composed figures again on the rows the shipped vocabulary can express at all. See
+  `unshippable`; the full set is still reported so every P39/P40 number reproduces
 
-Firing counts matter as much as accuracy here. A rule that fires on 60 rows and is right on 58 is
-worth more than one that fires on 200 and is right on 120, because every row a rule answers is a
-row the model cannot get wrong.
+Firing counts matter as much as accuracy: every row a rule answers is a row the model cannot
+get wrong.
 
 Run from this directory:
     ..\\..\\.venv\\Scripts\\python.exe measure_clauses.py
@@ -46,33 +40,22 @@ from train import load_checkpoint, read_jsonl
 
 HERE = Path(__file__).parent
 
-# The presence floor. 0.8 was a convention, never a tuned value, and P40 swept it: across
-# 0.80 -> 0.30 on the live subset the decode is flat above 0.50 and only the invented-token
-# count moves, so 0.50 is the knee. Measured in `Saved/sweep_floor.log`; served by
-# `serve.py` as `INTENT_CONFIDENCE`. Keep this equal to the served default or the report
-# describes a configuration nothing runs.
+# Presence floor. P40 swept 0.80 -> 0.30 on the live subset: the decode is flat above 0.50 and
+# only the invented-token count moves, so 0.50 is the knee (`Saved/sweep_floor.log`). Must stay
+# equal to serve.py's INTENT_CONFIDENCE or the report describes a configuration nothing runs.
 CONFIDENCE = 0.50
 
-# Families `generate_dataset.prepare()` has no branch for -- the ones that used to reach its
-# last line and pin a bucket on a parameter their sentence never prints. The definition now
-# lives in `dataset_audit.BUCKETLESS_FAMILIES` and is imported, not repeated: that module runs
-# it as a PRE-WRITE GATE inside the generator, so a second copy here would let the measurement
-# and the gate drift apart, and a measurement that has quietly stopped checking anything is
-# worse than no measurement at all.
+# Families `prepare()` has no branch for, imported rather than repeated so the measurement and
+# the generator's pre-write gate cannot drift apart.
 #
-# On corpus v2 this is a CANARY, not a correction. `dataset_audit.py` reports 0 undetermined
-# rows on all four splits, so `undetermined` below should read 0 / 0.000 and the ceiling should
-# read 1.000. A non-zero value means `generate_dataset.py` regressed -- a new family with no
-# branch in `prepare()`, or a frame that stopped expressing its bucket -- and the ANSWER KEY is
-# broken again, not the model. Do not go looking for a model fix until it is back at zero.
-#
-# `only_suffix` is deliberately absent: `prepare()` narrows it to `mentioned_count=0` at :1059
-# and rewrites every bucket to `default`, so its labels are honest. A prefix test on "only"
-# would have swept it in and flagged 60 correct rows.
+# On corpus v2 this is a canary, not a correction: `undetermined` should read 0 and the ceiling
+# 1.000. A non-zero value means `generate_dataset.py` regressed and the answer key is broken --
+# not the model. `only_suffix` is deliberately absent: `prepare()` narrows it to
+# `mentioned_count=0` and rewrites its buckets to `default`, so its labels are honest.
 UNEXPRESSED_BUCKET_FAMILIES = BUCKETLESS_FAMILIES
 
-# Comparative speed adjectives: sanctioned to be absent from the shipped keyword lists, forbidden
-# to appear in them. Owner of the contract is `Saved/check_keyword_parity.py` (`BANNED_ALIASES`).
+# Comparatives that must be absent from the shipped keyword lists. Contract owner:
+# `Saved/check_keyword_parity.py`.
 BANNED_ALIASES = {"faster", "quick", "quicker", "rapid", "slow", "slower"}
 
 PROBES = [
@@ -83,8 +66,8 @@ PROBES = [
     "more duration and more multiplier",
     "quicker cooldowns and a bigger multiplier",
     "give the speed boost quicker cooldowns and a bigger multiplier",
-    # Shapes that only became reachable once the -ies plural, the `longer cooldowns` reading and
-    # the parameter-phrase naming collision were fixed. Each was silent before P30.
+    # Shapes only reachable after the -ies plural, the `longer cooldowns` reading and the
+    # parameter-phrase naming collision were fixed. Each was silent before P30.
     "maximum projectile speed and longer cooldowns fireballs",
     "much longer and the longest cooldowns invisibilities",
     "the longest cooldowns and maximum speed speed boosts",
@@ -116,28 +99,18 @@ def _norm(text: str) -> str:
 def build_ambiguity() -> dict[str, set]:
     """Surface forms the corpus itself maps to more than one label.
 
-    A sentence that carries two different answers does not determine its answer, so no rule
-    and no model can be scored fairly on it. Two mechanisms produce them, and both are
-    generator defects rather than model failures:
+    A sentence that carries two different answers does not determine its answer, so no rule and
+    no model can be scored fairly on it. Two generator defects produce them:
 
-    1. The families `prepare()` has no branch for -- see `UNEXPRESSED_BUCKET_FAMILIES`. Four of them
-       are the exclusion families: `fam_exclude_all_but` / `fam_exclude_without` /
-       `fam_exclude_everything_except` / `fam_exclude_no_terse` build the sentence from
-       `s.words[n]` for the EXCLUDED tokens only, while `prepare()` falls through to
-       `sample(rng, mentioned_count=rng.choice([0, 1]))`. One time in two that pins a random
-       non-default bucket on a token -- and prints no word that expresses it. Same words, two
-       answers. The other six (`allow_*`, `only_prefix`, `only_verb`, `request_*`) do the same
-       thing for the same reason, which is why that mechanism is keyed off a family list rather
-       than caught here by text collision.
-
-    2. `generate_dataset.py:659`. The curated frame `make the {p} on {word} lower` is emitted
-       for both `lower` and `much_lower`, so six test rows spell the same request twice with
-       two different labels.
+    1. The families in `UNEXPRESSED_BUCKET_FAMILIES`. Four are the exclusion families, which build
+       their sentence from the EXCLUDED tokens' words while `prepare()` falls through to
+       `sample(rng, mentioned_count=rng.choice([0, 1]))` -- one time in two that pins a random
+       bucket on a token and prints no word that expresses it. Same words, two answers.
+    2. `generate_dataset.py:659` emits the frame `make the {p} on {word} lower` for both `lower`
+       and `much_lower`, so six test rows spell the same request with two different labels.
 
     `generate_dataset.py`'s own doctrine is that a label the sentence does not express is
-    unlearnable noise (see the comment above `param_single`'s `s.tokens = [name]`). These
-    rows break that rule; the corpus is frozen for comparability, so they are measured here
-    instead of removed.
+    unlearnable noise. The corpus is frozen for comparability, so these are measured, not removed.
     """
     seen: dict[str, set] = {}
     for split in ("train", "valid", "test"):
@@ -166,23 +139,16 @@ def undetermined(row: dict, ambiguous: dict[str, set]) -> str:
 def unshippable(row: dict, catalogue: dict, names: list[str]) -> list[str]:
     """Catalogue tokens this row's sentence names that the shipped set cannot resolve.
 
-    A row survives the live filter at the top of `main` when its LABEL names only live tokens,
-    but that says nothing about its sentence. `fam_exclude_without` and `fam_exclude_all_but`
-    draw their excluded names from the full candidate pool, so a few rows render
-    "without lightning and shield" for a label that is all three live tokens.
-    `apply_exclusion` cannot resolve either name, finds nothing to subtract, returns None, the
-    model abstains, and the empty token set is scored as three misses.
+    A row survives the live filter when its LABEL names only live tokens, but that says nothing
+    about its sentence: the exclusion families draw excluded names from the full candidate pool,
+    so a row can render "without lightning and shield" for a label that is all three live tokens.
+    `apply_exclusion` finds nothing to subtract, returns None, the model abstains, and the empty
+    token set is scored as three misses.
 
-    The test has to be narrow, and the first version was not: flagging every row that merely
-    NAMES a planned token caught 153 of the 153 live exclusion rows. Naming one in the excluded
-    position is harmless and common -- "without lightning and fireball" resolves on `fireball`
-    and subtracts it, which is exactly the label -- because the shipped candidate set never
-    carried the planned token in the first place. The artefact is only a sentence whose
-    exclusion has nothing live to work with: every ability it names is one the game does not
-    have, so there is no subtraction to perform.
-
-    Reported as its own subset rather than dropped from the figures above, so every P39/P40
-    number still reproduces on the full 588.
+    The test has to be narrow. Flagging every row that merely NAMES a planned token caught all
+    153 live exclusion rows -- naming one in the excluded position is harmless, because the
+    shipped candidate set never carried it. The artefact is only a sentence whose exclusion has
+    nothing live to work with.
     """
     text = row["text"]
     if exclusion_marker(text) is None:
@@ -194,18 +160,15 @@ def unshippable(row: dict, catalogue: dict, names: list[str]) -> list[str]:
 def served_catalogue(full: dict, names: list[str]) -> dict:
     """The catalogue the game actually sends: the live tokens with their full keyword lists.
 
-    `catalogue_live.json` is NOT that file, and assuming it was invalidated every figure in this
-    report. It still holds the 5 / 5 / 6 keyword lists P40 replaced in the DataAsset: no `nuke`,
-    no `vanish`, no `ghost`, no `turbo`. The client sends the DataAsset, `serve.build_catalogue`
-    lets the request override, so those thin lists never reach the model or the rules in play.
-    The symptom that found it: the game resolved `nuke stealth sprint` to Fireball + Invisibility
-    while a probe built from `catalogue_live.json` returned Invisibility only.
+    `catalogue_live.json` is NOT that file. It still holds the 5/5/6 keyword lists P40 replaced
+    in the DataAsset -- no `nuke`, no `vanish`, no `ghost`, no `turbo` -- and scoring against it
+    invalidated every figure in this report once. The client sends the DataAsset and
+    `serve.build_catalogue` lets the request override. The symptom that found it: the game
+    resolved `nuke stealth sprint` to Fireball + Invisibility while a probe built from that file
+    returned Invisibility only.
 
-    `Saved/check_keyword_parity.py` owns the contract -- asset keywords == catalogue keywords
-    minus BANNED_ALIASES, same order, nothing added -- and pins it against the DataAsset. The
-    banned set is repeated here rather than imported because the guard lives outside this
-    package, and it is only used to build a measuring stick, never to serve anything. Building
-    from `catalogue.json` in code is what stops this drifting a fourth time.
+    `Saved/check_keyword_parity.py` owns the keyword contract and pins it against the DataAsset;
+    the banned set is repeated here only to build a measuring stick, never to serve anything.
     """
     return {
         **full,
@@ -228,14 +191,11 @@ def determinate_reading(
 ) -> None:
     """Accuracy over the rows whose text actually determines the label.
 
-    On corpus v1 the ceiling was not 1.000: 76 of the 537 live rows carried a label the sentence
-    could not express, so the most any system could score on the whole split was 0.858, and this was
-    the reading that said how the composed path did on the answerable part.
-
-    Corpus v2 fixed the generator, so the ceiling is now **1.000** and this figure equals the
-    headline. That is exactly why it stays: it is the sharpest canary there is. If these two numbers
-    ever diverge again, the answer key has regressed -- see `dataset_audit.py` -- and no model or
-    rule change should be spent until `undetermined` is back at zero.
+    On corpus v1 the ceiling was 0.858 because 76 of the 537 live rows carried a label the
+    sentence could not express. Corpus v2 fixed the generator, so this now equals the headline --
+    which is why it stays: if the two ever diverge, the answer key has regressed (see
+    `dataset_audit.py`) and no model or rule change should be spent until `undetermined` is back
+    at zero.
     """
     kept = [
         (intent, row)
@@ -285,9 +245,8 @@ def audit(name: str, intents: list, rows: list, ambiguous: dict[str, set]) -> No
     share = f"{right / len(fired):.3f}" if fired else "n/a"
     print(f"{name:28s} fired {len(fired):4d} rows, right on {right:4d}  ({share})")
 
-    # The number the rule should actually be judged on. A row whose text does not determine
-    # its label is wrong for the rule by construction, so counting it against the rule hides
-    # the difference between a rule that needs work and a corpus that needs work.
+    # Judged on determinable rows only: a row whose text does not determine its label is wrong
+    # for the rule by construction, which hides the difference between a bad rule and a bad corpus.
     determinate = [(intent, row) for intent, row in fired if not undetermined(row, ambiguous)]
     if len(determinate) != len(fired):
         right_d = sum(1 for intent, row in determinate if hit(intent, row))
@@ -308,21 +267,11 @@ def audit(name: str, intents: list, rows: list, ambiguous: dict[str, set]) -> No
 def diagnose_shipped(
     rows: list[dict], intents: list[dict], catalogue: dict, ambiguous: dict[str, set]
 ) -> None:
-    """Split the shipped path's wrong rows by what is *actually* wrong.
+    """Split the shipped path's wrong rows by what is actually wrong.
 
-    `intent exact` is a single number covering two failures with different fixes:
-
-    * a wrong TOKEN SET -- the sentence named abilities the path did not report, so this is a
-      presence/detection problem
-    * the right set with a wrong BUCKET -- the abilities were found but a level or direction
-      was misread, so this is a param problem
-
-    Lumped together they read as one block of work. The split matters because the shipped path
-    answers each with different code: the rules own set derivation for the shapes they match,
-    the model owns everything else.
-
-    Undetermined rows (see `undetermined`) are labelled inline and totalled separately, so a
-    corpus defect is never counted as a bug in the shipped path.
+    `intent exact` is one number covering two failures with different fixes: a wrong TOKEN SET
+    (presence / detection) and the right set with a wrong BUCKET (level / direction). Undetermined
+    rows are labelled inline and totalled apart, so a corpus defect is never counted as a path bug.
     """
     set_wrong: list[tuple[dict, dict]] = []
     bucket_wrong: list[tuple[dict, dict]] = []
@@ -413,16 +362,14 @@ def fallback_gain(
 ) -> None:
     """What the keyword parser would add if the composed path used it as a last resort.
 
-    The shipped path ends at the model. When exclusion, clauses and the model all decline, the
-    row produces an empty intent and the client applies nothing -- even though the keyword
-    parser already in the client (`URuleParserLibrary::ParseRuleText`) is exact on any row whose
-    label is just correctly-named abilities with no parameters, which is precisely the shape a
-    confident model declines.
+    The shipped path ends at the model: when exclusion, clauses and the model all decline, the row
+    produces an empty intent and the client applies nothing -- even though the keyword parser
+    already in the client (`URuleParserLibrary::ParseRuleText`) is exact on rows whose label is
+    just correctly-named abilities with no parameters, which is precisely the shape a confident
+    model declines.
 
-    The measurement is exact rather than an estimate: a fallback can only change rows the
-    composed path returned EMPTY, and it cannot unseat a row any earlier layer answered. So the
-    only question is how many declined rows the parser gets exactly right, and whether it
-    breaks any declined row that was right because its truth was empty too.
+    Exact rather than estimated: a fallback can only change rows the path returned EMPTY, and
+    cannot unseat a row any earlier layer answered.
     """
     declined = 0
     gain = 0
@@ -457,15 +404,14 @@ def apply_client_fallback(
 ) -> list[dict]:
     """The fourth answering layer, which does not live in this service.
 
-    `WishCraftPlayerController.cpp` treats an intent whose `tokens` array is empty as "the model
-    abstained" and re-answers the phrase with `URuleParserLibrary::ParseRuleText`, the keyword
-    parser. It does the same when the service is unreachable or the request cannot start. So the
-    game is `exclusion -> clauses -> model -> keywords`, and a measurement that stops at the
-    model describes the HTTP service rather than the game a player touches.
+    `WishCraftPlayerController.cpp` treats an empty `tokens` array as "the model abstained" and
+    re-answers with `URuleParserLibrary::ParseRuleText` -- also when the service is unreachable.
+    So the game is `exclusion -> clauses -> model -> keywords`, and a measurement that stops at
+    the model describes the HTTP service rather than the game a player touches.
 
-    `evaluate.baseline_intent` is the port of that same C++ parser, so substituting it here
-    measures the shipped behaviour instead of approximating it. A row the service answered is
-    passed through untouched: the client only falls back on an empty list.
+    `evaluate.baseline_intent` is the port of that same parser, so substituting it measures the
+    shipped behaviour instead of approximating it. A row the service answered passes through
+    untouched: the client only falls back on an empty list.
     """
     out = []
     for row, intent in zip(rows, intents):
@@ -538,8 +484,8 @@ def main() -> None:
     print()
     audit("exclusion rule", exclusion_intents, rows, ambiguous)
     audit("clause rule", clause_intents, rows, ambiguous)
-    # Both rules get a miss list. The exclusion rule was the only one without one, and at 0.794 it
-    # is the weaker of the two -- an unprinted miss is an unfixable miss.
+    # Both rules get a miss list; at 794 accuracy the exclusion rule is the weaker of the two, and
+    # an unprinted miss is an unfixable miss.
     misses("exclusion", exclusion_intents, rows, ambiguous)
     misses("clause", clause_intents, rows, ambiguous)
     print()
@@ -551,8 +497,7 @@ def main() -> None:
     diagnose_shipped(rows, shipped_intents, live, ambiguous)
     fallback_gain(rows, shipped_intents, live, shipped)
 
-    # What the player actually gets. The service's answer, then the client's own keyword parser on
-    # any empty answer. Reported separately because the two numbers answer different questions:
+    # What the player actually gets. Reported separately because the two answer different questions:
     # the service figure is what a change to this directory can move.
     game_intents = apply_client_fallback(rows, shipped_intents, live)
     game = score(rows, game_intents, live)
@@ -561,11 +506,8 @@ def main() -> None:
     determinate_reading("service", rows, shipped_intents, ambiguous)
     determinate_reading("as played", rows, game_intents, ambiguous)
 
-    # The numbers above are judged in a 3-token label space but generated by frames that name
-    # six tokens, so a handful of sentences ask for an ability the game does not carry. That is
-    # an artefact of the measurement, not a defect in the shipped path, and it is scored as its
-    # own subset rather than dropped from the figures above -- every P39/P40 number still
-    # reproduces exactly, and this section reads as the addition it is.
+    # These sentences were generated by frames naming six tokens, so a few ask for an ability the
+    # game does not carry. Scored as its own subset rather than dropped, so P39/P40 still reproduce.
     blocked = [(index, missing) for index, missing in (
         (index, unshippable(row, full, names)) for index, row in enumerate(rows)
     ) if missing]
@@ -595,12 +537,9 @@ def main() -> None:
         )
 
     # ---- the vocabulary the client actually sends --------------------------
-    # Everything above is measured against `catalogue_live.json`, which turned out to hold the
-    # 5/5/6 keyword lists P40 replaced: it predates `nuke`, `vanish`, `ghost`, `turbo`. The client
-    # sends the DataAsset, so those thin lists never reach the model or the rules in play, and the
-    # figures above understate the game. The PIE run that found it: the game resolved `nuke stealth
-    # sprint` to Fireball + Invisibility while a probe built from that file returned Invisibility
-    # only. This pass is scored on `served_catalogue`, and it is the block to quote.
+    # Everything above scores against `catalogue_live.json`, whose thin keyword lists predate
+    # `nuke`/`vanish`/`ghost`/`turbo`, so it understates the game. This pass uses the vocabulary the
+    # client actually sends and is the block to quote.
     served = served_catalogue(full, names)
     served_neural_intents = model_intents(model, vocab, served, names, rows, CONFIDENCE)
     served_exclusion = [apply_exclusion(row["text"], served, names) for row in rows]
@@ -631,17 +570,14 @@ def main() -> None:
         "served -- as played (service, then client keyword fallback)",
         score(rows, served_game_intents, served),
     )
-    # The residual on the vocabulary that ships, not the legacy one. This is the list of rows that
-    # are actually still wrong in the game.
+    # Residual on the vocabulary that ships: the rows actually still wrong in the game.
     diagnose_shipped(rows, served_shipped_intents, served, ambiguous)
     print_report(
         "served expressible -- as played",
         score(expressible_rows, [served_game_intents[index] for index in keep], served),
     )
-    # `print_families` names its two score arguments "kw exact" (first) and "mdl ..." (second).
-    # The two arguments here are the model alone and the SHIPPED path, so the header says so
-    # rather than leaving the reader to guess why `kw exact` reads 0.000 on a family the rules
-    # answer -- that 0.000 is the model, and the row beside it is what ships.
+    # `print_families` names its score arguments "kw exact" and "mdl ...", so the header says what
+    # stands in each slot rather than leaving a 0.000 to be puzzled over.
     print_families(
         "live 3-token (kw exact = model alone; mdl * = as played)",
         neural,

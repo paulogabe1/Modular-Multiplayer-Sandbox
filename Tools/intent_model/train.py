@@ -1,29 +1,20 @@
 """Train the two-tower intent model.
 
-Architecture, and why it is shaped this way:
-
   phrase encoder  ->  one vector per sentence
   text encoder    ->  one vector per catalogue row's *text*, and per parameter name
-  presence        =   sigmoid(phrase . token)          (a dot product, so N rows is an
-                                                        N-row matrix, not N heads)
+  presence        =   sigmoid(phrase . token)   (a dot product, so N rows is an N-row matrix)
   buckets         =   one shared MLP over [phrase, token, parameter]
 
-Three consequences fall out of that shape, and they are the reason for it:
+That shape decides three things. Adding an ability adds a catalogue row: nothing to widen,
+no retraining by construction. One bucket head conditioned on the *parameter's text* serves
+`Duration` on three abilities and gives a sensible vector to a name it never trained on.
+Because both towers read text, a new ability whose name and keywords already look like
+language is detectable with no gradient steps -- character trigrams are what give an unseen
+*word* a non-degenerate vector; without them every OOV name collapses to `<unk>` and the
+zero-shot claim is dead on arrival.
 
-1. Adding a seventh ability adds a catalogue row. There is no head to widen, no
-   architecture change, no retraining required by construction.
-2. One bucket head conditioned on the *parameter's text* serves `Duration` on three
-   different abilities and gives a sensible vector to a parameter name it never
-   trained on, because the parameter goes through the same text encoder as everything
-   else.
-3. Because both towers read text, a new ability whose name and keywords already look
-   like language the encoder has seen is detectable with no gradient steps at all.
-   Character trigrams are what give an unseen *word* a non-degenerate vector: without
-   them every out-of-vocabulary name collapses to the same `<unk>` embedding and the
-   zero-shot claim is dead on arrival.
-
-Every word is emitted as `[word_id, tri1, tri2, ...]`, so the sequence carries both
-lexical and sub-lexical evidence through the same transformer.
+Every word is emitted as `[word_id, tri1, tri2, ...]`, so the sequence carries lexical and
+sub-lexical evidence through the same transformer.
 
 Usage:
     python train.py                       # 30 epochs, best checkpoint to model.pt
@@ -75,16 +66,13 @@ MIN_COMPOUND_PART = 3
 def split_compound_words(words: list[str], known, min_part: int = MIN_COMPOUND_PART) -> list[str]:
     """Split an out-of-vocabulary word into known words: `fireknife` -> `fire`, `knife`.
 
-    `normalise` cuts on letters, digits and apostrophes only, so a player who types
-    "fireknife" hands the encoder ONE token. That token is out of vocabulary, which means
-    the element word sitting inside it never arrives as a word the model has seen, and the
-    element head answers `NONE` for a sentence that plainly names fire.
+    `normalise` cuts on letters, digits and apostrophes only, so "fireknife" hands the encoder
+    ONE token that is out of vocabulary -- the element word inside it never arrives as a word
+    the model has seen, and the element head answers `NONE` for a sentence plainly naming fire.
 
-    `known` is anything supporting `in` -- `Vocab.index` is a dict, so it qualifies. Three
-    guards keep this from damaging ordinary input: a word already in the vocabulary is
-    never touched, a word shorter than two minimum-length parts is never touched, and every
-    part of a split must itself be a known word. Longest part first, and the remainder must
-    still split cleanly, so an ambiguous word prefers its longest valid reading.
+    `known` is anything supporting `in` (`Vocab.index` qualifies). Guards: a word already in the
+    vocabulary, or shorter than two minimum-length parts, is never touched, and every part must
+    itself be known. Longest part first, so an ambiguous word prefers its longest valid reading.
     """
     out: list[str] = []
     for word in words:
@@ -143,13 +131,12 @@ class Vocab:
     def encode(self, text: str, split_compounds: bool = False) -> list[int]:
         """Always returns exactly `max_len` ids, zero-padded.
 
-        Fixed length matters: every caller builds a tensor from a list of these, and a
-        ragged list cannot become a rectangular tensor.
+        Fixed length matters: callers build a tensor from a list of these, and a ragged list
+        cannot become a rectangular tensor.
 
-        `split_compounds` is OFF by default, so the token model keeps tokenising exactly as
-        it did when P45 was measured. The recipe path turns it on: that model reads whole
-        invented sentences, unspaced ones included, where the token model only ever read
-        the phrase-book rows this corpus was built from.
+        `split_compounds` is OFF by default so the token model tokenises exactly as it did when
+        P45 was measured. The recipe path turns it on: that model reads whole invented
+        sentences, unspaced ones included, where the token model only read phrase-book rows.
         """
         words = normalise(text)
         if split_compounds:
@@ -166,10 +153,10 @@ class Vocab:
 
 
 def token_text(token: dict) -> str:
-    """The text a catalogue row is represented by. Name, display name and keywords.
+    """The text a catalogue row is represented by: display name, name, keywords.
 
-    Everything about this string comes from the catalogue, so a token nobody wrote code
-    for is represented exactly as well as one that was.
+    Everything here comes from the catalogue, so a token nobody wrote code for is represented
+    exactly as well as one that was.
     """
     parts = [token.get("display_name") or token["name"], token["name"]]
     parts.extend(token.get("keywords") or [])
@@ -222,15 +209,14 @@ class Encoder(nn.Module):
         pooled = (hidden * keep).sum(1) / keep.sum(1).clamp(min=1.0)
         pooled = F.normalize(self.norm(pooled), dim=-1)
         if return_states:
-            # The per-token states, not pooled. Anything that needs to know *which* word
-            # said something must come through here; pooling has already thrown that away.
+            # Per-token states, not pooled: anything that needs to know *which* word said
+            # something must come through here, since pooling has thrown that away.
             return pooled, hidden, pad_mask
         if not return_peak:
             return pooled
-        # Max pooling keeps the single strongest word in the phrase, which the mean
-        # averages away: "max cooldown" and "max duration" have near-identical means.
-        # It still does not know which parameter is being asked about, so it cannot
-        # resolve polarity; `IntentModel.attend` is what replaced it in the bucket head.
+        # Max pooling keeps the single strongest word, which the mean averages away: "max
+        # cooldown" and "max duration" have near-identical means. It still cannot resolve
+        # polarity, which is why `IntentModel.attend` replaced it in the bucket head.
         masked = hidden.masked_fill(pad_mask.unsqueeze(-1), -1e9)
         peak = F.normalize(self.norm(masked.max(dim=1).values), dim=-1)
         return pooled, peak
@@ -259,20 +245,16 @@ class IntentModel(nn.Module):
             vocab_size, max_len, d_model, nhead, layers, dim_feedforward, dropout
         )
         self.temperature = nn.Parameter(torch.tensor(0.1))
-        # Presence is scored with the candidate SET in view, so the head can rank rather
-        # than merely match. Inputs: phrase, candidate, candidate-set mean, this
-        # candidate's similarity, and its similarity relative to the best candidate.
+        # Presence is scored with the candidate SET in view so the head can rank, not merely
+        # match: inputs are phrase, candidate, set mean, this candidate's similarity, and its
+        # similarity relative to the best.
         self.use_set_features = use_set_features
-        # P45 ablation (`--no-set-features`). The head is normally told what the candidate
-        # SET looks like -- its mean, and this candidate's similarity relative to the best
-        # match -- so it can express "everything except X" for the complement families.
-        # Every remaining presence miss is the opposite case: a plain list where several
-        # candidates match and all of them should fire. Measured by
+        # P45 ablation (`--no-set-features`). Every remaining presence miss is a plain list
+        # where several candidates match and all should fire. Measured by
         # `Saved/probe_peak_vs_pool.py`: the dropped name already averages rank 1.64 of 3 by
-        # similarity, so the head is not failing to FIND it, it is vetoing it -- and the set
+        # similarity, so the head is not failing to FIND it -- it is vetoing it, and the set
         # features are the only input that can say "several candidates look alike, demur".
-        # Dropping them leaves a per-candidate match. The complement families score 0.000
-        # with or without them: `exclusion.py` answers those 143 rows.
+        # The complement families score 0.000 either way: `exclusion.py` answers those rows.
         presence_width = (3 * d_model + 2) if use_set_features else (2 * d_model + 1)
         self.presence_head = nn.Sequential(
             nn.Linear(presence_width, 256),
@@ -280,32 +262,24 @@ class IntentModel(nn.Module):
             nn.Dropout(dropout),
             nn.Linear(256, 1),
         )
-        # The bucket decision is factorised into two questions trained on DISJOINT row
-        # sets, because they are not the same question:
-        #
+        # The bucket decision is factorised into two questions trained on DISJOINT row sets:
         #   moved_head      "does this phrase move this parameter at all?"
         #   direction_head  "if it moves, which of much_lower/lower/higher/max?"
         #
-        # A single 5-way softmax makes the second question compete with a `default` class
-        # that is ~85% of all labels, so the cheapest way for a small model to keep the
-        # rare buckets alive is to gamble on them. That is what the old pow(0.2) class
-        # weights were compensating for, and the gamble showed up as parameters moving
-        # that the phrase never mentioned. Masking the direction head's loss to rows that
-        # actually moved removes the competition instead of re-weighting it, so the
-        # direction head never sees an unchanged row and needs no `default` weight at all.
-        # The two heads share a trunk, so the phrase/param binding is learned once.
-        # Polarity is a per-parameter decision: "slower" is `higher` for Cooldown and
-        # `lower` for ProjectileSpeed. A pooled phrase concatenated with a parameter name
-        # cannot express that product -- mean pooling has discarded which word said
-        # "slower", so the head can only memorise each pairing. Here the parameter name
-        # queries the phrase token by token, and the head receives what it selected.
+        # A single 5-way softmax makes the second question compete with a `default` class that
+        # is ~85% of all labels, and the cheapest way for a small model to keep the rare
+        # buckets alive is to gamble on them. Masking the direction loss to rows that actually
+        # moved removes the competition instead of re-weighting it.
+        #
+        # Polarity is per-parameter: "slower" is `higher` for Cooldown and `lower` for
+        # ProjectileSpeed. A pooled phrase cannot express that, so the parameter name queries
+        # the phrase token by token (`attend`) and the head receives what it selected.
         self.param_attention = nn.MultiheadAttention(
             d_model, nhead, dropout=dropout, batch_first=True
         )
         self.attention_norm = nn.LayerNorm(d_model)
-        # `use_pooled_phrase=False` withholds the parameter-agnostic phrase from the trunk.
-        # It is an ablation of the shortcut described in `bucket_heads`, not a new head: the
-        # only column removed is the one `attend()` was supposed to render unnecessary.
+        # `use_pooled_phrase=False` withholds the parameter-agnostic phrase from the trunk: an
+        # ablation of the shortcut described in `bucket_heads`, removing only that column.
         self.use_pooled_phrase = use_pooled_phrase
         trunk_width = (4 if use_pooled_phrase else 3) * d_model
         self.bucket_trunk = nn.Sequential(
@@ -322,9 +296,8 @@ class IntentModel(nn.Module):
         """Score every candidate against the phrase WITH the candidate set in view.
 
         A bare dot product scores each candidate independently, which cannot express
-        "everything except X": that answer is a property of the whole set, not of one
-        pair. Feeding the set mean plus this candidate's similarity relative to the best
-        match lets the head reason about rank and exclusion.
+        "everything except X" -- that is a property of the whole set. The set mean plus this
+        candidate's similarity relative to the best match lets the head reason about rank.
         """
         rows, width = phrase.shape
         candidates = tokens.size(0)
@@ -351,14 +324,13 @@ class IntentModel(nn.Module):
     ) -> torch.Tensor:
         """What the phrase says about *this* parameter, selected token by token.
 
-        `states` is the phrase encoder's per-token hidden state, `(rows, length, d)`, and
-        `param` is the parameter name's pooled embedding, `(rows, d)`. The parameter is
-        the only query, so the result is a phrase summary conditioned on which parameter
-        is being asked about -- the one thing mean and max pooling both discard.
+        `states` is the phrase encoder's per-token hidden state `(rows, length, d)` and `param`
+        the parameter name's pooled embedding `(rows, d)`. The parameter is the only query, so
+        the result is a phrase summary conditioned on which parameter is being asked about --
+        the one thing mean and max pooling both discard.
 
-        `key_padding_mask` keeps padding out of the attention weights. Without it the
-        pads would collect weight from every query and the context would drift toward a
-        constant, which is the failure mode that looks like "attention did nothing".
+        `key_padding_mask` keeps padding out of the attention weights; without it the pads
+        collect weight from every query and the context drifts toward a constant.
         """
         context, _ = self.param_attention(
             param.unsqueeze(1),
@@ -378,20 +350,18 @@ class IntentModel(nn.Module):
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Raw `(moved_logit, direction_logits)` per `[phrase, context, token, param]` row.
 
-        `context` is the parameter-conditioned attention output from `attend()`. It sits
-        where the max-pooled `peak` used to be, at the same width, so the trunk and every
-        downstream decode stay unchanged in shape and index semantics.
+        `context` is the parameter-conditioned attention output from `attend()`. It sits where
+        the max-pooled `peak` used to be, at the same width, so shape and index semantics are
+        unchanged.
 
-        Returned as two tensors rather than one 5-vector so the loss can train them on
-        different row sets; `bucket_probs` recombines them for decoding.
+        Returned as two tensors rather than one 5-vector so the loss can train them on different
+        row sets; `bucket_probs` recombines them for decoding.
 
-        When `use_pooled_phrase` is False the parameter-agnostic `phrase` is withheld. It
-        carries the whole sentence's meaning, so with it present the head can answer "the
-        phrase says *slower*" without ever consulting which parameter is being asked about --
-        the shortcut that made `punchy but slow` move ProjectileSpeed `lower` instead of
-        Cooldown `higher`. Withheld, the only route to the label is `context`, the
-        parameter-conditioned attention from `attend()`, which is where binding lives.
-        `phrase` is still used by `presence_logits`, so token presence is untouched by this.
+        With `use_pooled_phrase` False the parameter-agnostic `phrase` is withheld: it carries
+        the whole sentence's meaning, so with it present the head can answer "the phrase says
+        *slower*" without consulting which parameter is asked about -- the shortcut that made
+        `punchy but slow` move ProjectileSpeed instead of Cooldown. `presence_logits` still uses
+        `phrase`, so token presence is untouched.
         """
         if self.use_pooled_phrase:
             features = torch.cat([phrase, context, token, param], dim=-1)
@@ -409,9 +379,8 @@ class IntentModel(nn.Module):
     ) -> torch.Tensor:
         """An `(n, 5)` distribution in `BUCKETS` order, assembled from the two heads.
 
-        `p(default) = 1 - P(moved)` and `p(bucket) = P(moved) * P(bucket | moved)`, which
-        normalises by construction. Decoding stays a plain argmax over `BUCKETS` order, so
-        every existing call site keeps its index semantics.
+        `p(default) = 1 - P(moved)` and `p(bucket) = P(moved) * P(bucket | moved)`, so it
+        normalises by construction and decoding stays a plain argmax over `BUCKETS` order.
         """
         moved_logit, direction_logits = self.bucket_heads(phrase, context, token, param)
         moved = torch.sigmoid(moved_logit)
@@ -489,18 +458,15 @@ def build_vocab(rows: list[dict], catalogue: dict, max_len: int) -> Vocab:
 # ---------------------------------------------------------------- loss & metrics
 
 
-# Maps a full bucket index onto its direction-head index, with `default` mapped to -1
-# because an unchanged row can never be a direction target.
+# Full bucket index -> direction-head index. `default` maps to -1: an unchanged row can never
+# be a direction target.
 BUCKET_TO_DIRECTION = [MOVED_TO_INDEX.get(INDEX_TO_BUCKET[i], -1) for i in range(len(BUCKETS))]
 
 
-# No class weights for the direction head. Masking the row set already removed the
-# imbalance that mattered -- `default` is ~85% of labels and the direction head never sees
-# an unchanged row -- so the remaining spread between the four moved buckets is small. A
-# sqrt-inverse-frequency weighting was tried and dropped, but the metric that was supposed
-# to justify it (`bucket_direction_accuracy` on the valid split) turned out to be a split
-# artefact: valid is the reduce-only families, so it measured disagreement with a
-# distribution the model never trained on. Direction is judged by
+# No class weights for the direction head: masking the row set already removed the imbalance
+# that mattered, so the remaining spread between the four moved buckets is small. A
+# sqrt-inverse-frequency weighting was tried and dropped -- its justifying metric
+# (`bucket_direction_accuracy` on valid) was a split artefact. Direction is judged by
 # `evaluate.bucket_head_report` on a representative split instead.
 
 
@@ -533,15 +499,14 @@ def compute_loss(
             phrase[row_i], context, token_vectors[token_i], param_vectors[token_i, slot_i]
         )
 
-        # Question 1, asked of every row: unchanged, or moved? No class weights: the
-        # natural base rate is the correct answer for an unmentioned parameter, and it is
-        # exactly what the old weighting taught the model to ignore.
+        # Question 1, asked of every row: unchanged, or moved? No class weights -- the natural
+        # base rate is the correct answer for an unmentioned parameter.
         moved_target = target.ne(DEFAULT_INDEX).float()
         moved_loss = F.binary_cross_entropy_with_logits(moved_logit, moved_target)
 
-        # Question 2, asked only of rows that actually moved. Masking the row set, rather
-        # than re-weighting a shared five-way softmax, is the change that stops the head
-        # from moving parameters no phrase mentioned.
+        # Question 2, asked only of rows that moved. Masking the row set rather than
+        # re-weighting a shared five-way softmax is what stops the head moving unmentioned
+        # parameters.
         moved_rows = target.ne(DEFAULT_INDEX)
         if moved_rows.any():
             direction_target = torch.tensor(
@@ -670,11 +635,11 @@ def predict(
     token_names: list[str],
     confidence: float = 0.8,
 ) -> dict:
-    """Phrase in, buckets out. This is the exact function `serve.py` exposes.
+    """Phrase in, buckets out. The exact function `serve.py` exposes.
 
-    Deliberately returns bucket labels and nothing else: the model never sees a range,
-    never divides, and cannot emit a value. `schema.bucket_to_value` on the game side
-    turns `higher` into 40 damage and clamps it.
+    Deliberately returns bucket labels and nothing else: the model never sees a range and
+    cannot emit a value. `schema.bucket_to_value` on the game side turns `higher` into 40
+    damage and clamps it.
     """
     known = tokens_by_name(catalogue)
     tensors = Tensors(catalogue, token_names, vocab)
@@ -697,8 +662,7 @@ def predict(
         param_vectors = model.text_encoder(
             tensors.param_ids[token_i, :slot_count]
         )
-        # The context depends on (phrase, parameter) only, so it is computed once per
-        # slot instead of being expanded from a single pooled vector.
+        # Context depends on (phrase, parameter) only, so it is computed once per slot.
         context = model.attend(
             states.expand(slot_count, -1, -1),
             pad_mask.expand(slot_count, -1),
@@ -764,8 +728,8 @@ def main() -> None:
     train_rows = read_jsonl(HERE / "train.jsonl")
     valid_rows = read_jsonl(HERE / "valid.jsonl")
 
-    # The candidates the model trains against are the catalogue minus the held-out token.
-    # Nothing tells the model that token exists; `evaluate.py` adds it back.
+    # Trained against the catalogue minus the held-out token. Nothing tells the model that
+    # token exists; `evaluate.py` adds it back.
     token_names = [t["name"] for t in catalogue["tokens"] if t["name"] != held_out]
     print(f"held-out token: {held_out}")
     print(f"candidates    : {', '.join(token_names)}")
@@ -832,8 +796,8 @@ def main() -> None:
         metrics = evaluate(model, tensors, valid_batch)
         history.append({"epoch": epoch, "loss": running / max(1, batches), **metrics})
 
-        # Exact match is the metric that matters: getting four of five abilities right
-        # is a wrong loadout. Ties break on presence F1 so early epochs still move.
+        # Exact match is the metric that matters: four of five abilities right is a wrong
+        # loadout. Ties break on presence F1 so early epochs still move.
         score = metrics["exact_match"] + 0.001 * metrics["presence_f1"]
         marker = ""
         if score > best_score:

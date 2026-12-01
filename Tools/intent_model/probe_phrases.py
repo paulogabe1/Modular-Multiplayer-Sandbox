@@ -1,10 +1,7 @@
-"""Read the exact phrases that failed, from any checkpoint, on the live 3-token set.
+"""Print the exact phrases behind the live-set score, for any checkpoint.
 
-The aggregate metrics cannot tell you whether the `faster` collision is fixed -- a change
-that helps one phrase and breaks another nets out to roughly zero. This prints the phrases.
-
-Lives in Tools/intent_model/ so that `import evaluate` / `import train` resolve (this
-directory is sys.path[0] when the script is run by path).
+Aggregate metrics hide an unstable split: a change that fixes one phrase and breaks another
+nets to roughly zero. This lists them.
 
 Run:
     python probe_phrases.py model_p19_backup.pt model.pt
@@ -20,7 +17,7 @@ from train import load_checkpoint, predict
 
 HERE = Path(__file__).parent
 
-# Phrase, and the answer that would be right. `None` means "equip nothing".
+# (phrase, expected answer); None means "equip nothing".
 PROBES = [
     ("stronger and faster fireballs", {"Fireball": {"ProjectileSpeed": "higher"}}),
     ("faster fireballs", {"Fireball": {"ProjectileSpeed": "higher"}}),
@@ -47,10 +44,8 @@ PROBES = [
         {"SpeedBoost": {"Cooldown": "lower", "Multiplier": "higher"}},
     ),
     ("make me a sandwich", None),
-    # --- Equip-only. An ability named by itself changes nothing. Measured on P20: `fireball`
-    # returned ProjectileSpeed LOWER and `stealth` returned Cooldown LOWER, while
-    # `invisibility`, `speed boost` and `cloak` were correct -- an unstable split, which is why
-    # these are pinned here rather than left to the aggregate.
+    # Equip-only. Naming an ability alone changes nothing. Pinned because the split was unstable
+    # on P20: `fireball` and `stealth` returned a LOWER bucket, the other three were correct.
     ("fireball", {"Fireball": {}}),
     ("invisibility", {"Invisibility": {}}),
     ("speed boost", {"SpeedBoost": {}}),
@@ -61,7 +56,7 @@ PROBES = [
 
 
 def as_expected(output: dict) -> dict:
-    """The `predict` result reduced to {token: {param: bucket}} with defaults stripped."""
+    """predict()'s result as {token: {param: bucket}}, defaults stripped."""
     return {
         entry["name"]: {
             param: bucket for param, bucket in entry["params"].items() if bucket != "default"
