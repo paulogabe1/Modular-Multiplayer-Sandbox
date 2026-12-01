@@ -1,30 +1,24 @@
 """Train and decode the composed-recipe model.
 
-Forward pass, in one line: a phrase goes through the same small Transformer the token model uses,
-and its pooled vector feeds five closed heads (element, delivery, shape, form, support) plus a
-multi-label over the nine effect atoms.
+A phrase goes through the same small Transformer the token model uses; its pooled vector feeds five
+closed heads (element, delivery, shape, form, support) plus a multi-label over the nine effect atoms.
 
-Why this shape:
+Four choices carry that shape:
 
-* **Closed heads, not free text.** Every label comes from `recipe_schema`, which is a copy of the
-  arrays in `WishCraftPlayerController.cpp`. A head cannot invent a delivery the parser rejects, so
-  the failure mode is a refusal rather than the "named no delivery this build knows" error.
-* **Atoms, not a sequence.** Two effects are a set, not an ordered list - the C++ compares recipes as
-  a multiset - so a 9-way multi-label is the honest target. Emitting an order would teach the model
-  to care about something the game throws away.
-* **A support head, not a distance threshold.** "make me a pizza" has to be refused, and a phrase
-  that merely looks unlike training data is not the same thing as one that names no ability. Support
-  is trained on generated nonsense, so the refusal is learned rather than inferred from confidence.
-* **Compound splitting on.** `Vocab.encode(..., split_compounds=True)` cuts "fireknife" into "fire"
-  and "knife", which is the exact case P98 needed and the token model deliberately leaves off.
+* **Closed heads.** Every label comes from `recipe_schema`, so a head cannot invent a delivery the
+  parser rejects -- the failure mode is a refusal.
+* **Atoms, not a sequence.** Two effects are a set (the C++ compares them as a multiset), so an order
+  would teach the model to care about something the game throws away.
+* **A support head, not a confidence threshold.** "make me a pizza" must be refused, and that is
+  learned from generated nonsense rather than inferred from a distance.
+* **Compound splitting on.** "fireknife" becomes "fire" + "knife".
 
 `load_checkpoint` and `decode_row` are the two names `serve.py` imports; their signatures are the
-contract, so neither may change without editing the service.
+contract.
 
 Usage:
-    python train_recipes.py                                  # 16 epochs -> model_recipes_p103.pt
+    python train_recipes.py
     python train_recipes.py --epochs 30 --out model_recipes.pt
-    python train_recipes.py --probes ../../Saved/SourceRecovery_20261130/recipe_golden_probes.jsonl
 """
 
 from __future__ import annotations
@@ -44,21 +38,18 @@ from train import Encoder, Vocab, normalise
 HERE = Path(__file__).parent
 NGRAM_BUCKETS = 2048  # must agree with train.py, which owns the trigram bank
 
-
 # ---------------------------------------------------------------- tensors
 
 
 def read_jsonl(path: Path) -> list[dict]:
-    # utf-8-sig: the recovered probe file was captured with a BOM, and a BOM is a JSON error.
+    # utf-8-sig: the recovered probe file has a BOM, and a BOM is a JSON error.
     with path.open("r", encoding="utf-8-sig") as handle:
         return [json.loads(line) for line in handle if line.strip()]
 
 
 def load_probes(path: Path) -> list[dict]:
-    """The captured probe file doubled every brace (`{{"text": ...}}`), so one layer is stripped.
-
-    Rewriting the capture would lose the record of what the old service actually answered, so the
-    tolerance lives here instead and the file stays exactly as it was recovered.
+    """The captured probe file doubled every brace, so one layer is stripped. The file stays as
+    recovered, so the tolerance lives here rather than in the record.
     """
     rows = []
     for line in Path(path).read_text(encoding="utf-8-sig").splitlines():
@@ -126,8 +117,7 @@ class RecipeModel(nn.Module):
             "dropout": dropout,
         }
         self.phrase = Encoder(vocab_size, max_len, d_model, nhead, layers, dim_feedforward, dropout)
-        # One shared trunk, so the six decisions are made from the same sentence summary instead of
-        # six independently-shaped ones. Cheap here and it keeps the head count honest.
+        # One shared trunk, so every decision reads the same sentence summary.
         self.trunk = nn.Sequential(
             nn.Linear(d_model, d_model),
             nn.GELU(),
@@ -138,11 +128,8 @@ class RecipeModel(nn.Module):
         self.delivery_head = nn.Linear(d_model, len(DELIVERIES))
         self.shape_head = nn.Linear(d_model, len(SHAPES))
         self.form_head = nn.Linear(d_model, len(FORMS))
-        # The atom head reads the phrase a second time, through the per-token states, because *which*
-        # word was said is the entire question: "burns them" is Burn and "slows them" is Slow, and a
-        # mean-pooled sentence vector averages those into each other. Ignoring this cost a flat 0.32
-        # on the atoms metric while the loss fell from 1.43 to 0.57 - the head was predicting base
-        # rates and had nothing else available to it.
+        # The atom head reads the per-token states as well: "burns them" is Burn and "slows them" is
+        # Slow, and a mean-pooled vector averages those together. Omitting it cost 0.32 on atoms.
         self.atom_trunk = nn.Sequential(
             nn.Linear(2 * d_model, d_model),
             nn.GELU(),
@@ -153,8 +140,8 @@ class RecipeModel(nn.Module):
     def forward(self, ids: torch.Tensor) -> dict[str, torch.Tensor]:
         pooled, tokens, pad_mask = self.phrase(ids, return_states=True)
         summary = self.trunk(pooled)
-        # Masked max over the token states: the strongest cue word in the phrase, which the mean
-        # average is what destroys. Padding is excluded rather than merely discouraged.
+        # Masked max over the token states: the strongest cue word, which the mean average destroys.
+        # Padding is excluded rather than merely discouraged.
         peak = tokens.masked_fill(pad_mask.unsqueeze(-1), -1e9).max(dim=1).values
         return {
             "support": self.support_head(summary),
@@ -169,15 +156,15 @@ class RecipeModel(nn.Module):
 def compute_loss(logits: dict[str, torch.Tensor], labels: "Labels",
                  pos_weight: torch.Tensor | None = None) -> torch.Tensor:
     loss = F.cross_entropy(logits["support"], labels.support)
-    # The closed heads are only asked about rows that name an ability. A refused row has no element
-    # to be right or wrong about, so training them there would teach the model to answer anyway.
+    # The closed heads are only asked about rows that name an ability: a refused row has nothing to
+    # be right about, and training it there teaches the model to answer anyway.
     for name in ("element", "delivery", "shape", "form"):
         mask = labels.__dict__[name].ne(-100)
         if mask.any():
             loss = loss + F.cross_entropy(logits[name][mask], labels.__dict__[name][mask])
-    # pos_weight matters here because the nine atoms are wildly unbalanced - Damage is on 41% of rows
-    # and Visibility on 3% - and an unweighted BCE minimises its loss by predicting the base rate,
-    # which then reads as "no effects" at the 0.5 cut `decode_row` actually uses.
+    # pos_weight matters because the atoms are unbalanced (Damage on 41% of rows, Visibility on 3%),
+    # and an unweighted BCE minimises its loss by predicting the base rate, which reads as "no
+    # effects" at the 0.5 cut `decode_row` uses.
     loss = loss + F.binary_cross_entropy_with_logits(logits["atoms"], labels.atoms,
                                                      pos_weight=pos_weight)
     return loss
@@ -234,11 +221,10 @@ def load_checkpoint(path: str | Path, device: str = "cpu"):
 
 @torch.no_grad()
 def decode_row(model: RecipeModel, vocab: Vocab, space, text: str, threshold: float = 0.5) -> dict:
-    """A phrase in, `{"recipe", "confidence"}` out. The exact function `/rules_recipe` exposes.
+    """A phrase in, `{"recipe", "confidence"}` out. The function `/rules_recipe` exposes.
 
-    Refusal is a first-class answer: `recipe` is None when the support head does not clear the
-    floor, when every atom is below its own floor, or when the assembly produced no effect at all.
-    The caller treats None as "fall back", never as "invent one".
+    Refusal is a first-class answer: `recipe` is None below the support floor, when no atom clears it,
+    or when assembly produced no effect at all.
     """
     device = next(model.parameters()).device
     ids = torch.tensor([vocab.encode(text, split_compounds=True)], dtype=torch.long, device=device)
@@ -329,8 +315,8 @@ def main() -> None:
     optimiser = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, T_max=args.epochs)
 
-    # One weight per atom, from its own inverse frequency. Capped so a two-percent atom cannot
-    # dominate the gradient on its own rows.
+    # One weight per atom from its own inverse frequency, capped so a 2% atom cannot dominate the
+    # gradient on its own rows.
     atom_counts = torch.zeros(len(ATOMS))
     for row in train_rows:
         if not row["support"]:

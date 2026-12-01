@@ -1,26 +1,18 @@
 """Generate the composed-recipe corpus from the authored lexicon.
 
 The rule the whole file follows: **the label is chosen first and the sentence is written from it.**
-Nothing here parses a sentence to discover what it means, because a generator that guesses would
-teach the model its own parser's mistakes. Each row is written as
+Nothing parses a sentence to discover its meaning, because a generator that guesses would teach the
+model its own parser's mistakes.
 
-    {"text": "...", "support": 1, "element": "FIRE", "delivery": "PROJECTILE",
-     "shape": "SINGLE", "form": "Pointed", "atoms": ["DAMAGE"]}
+Two things a word-substitution corpus would miss: a name is enough ("fire knife" carries no damage
+word and is still a damage ability, because the noun is an offensive object), and unspaced compounds
+are emitted beside spaced ones because players type both.
 
-Two things this corpus has to teach that a naive word-substitution corpus does not:
-
-1. **A name is enough.** "fire knife" carries no damage word and is still a damage ability, because
-   the noun is an offensive object. That is the row P98 got wrong on "fireknife" before the compound
-   splitter existed, so an offensive noun implies DAMAGE here instead of relying on the word.
-2. **Unspaced compounds.** Every noun is emitted both spaced and glued ("fire knife" / "fireknife"),
-   because players type both and the game's normaliser only cuts on non-alphanumerics.
-
-A row s label and its sentence are built together, so an atom is only in `atoms` when the sentence
-says so *or* when the sentence's noun implies it. Nothing else may add an atom: a corpus that leaks
+An atom is in `atoms` only when the sentence says so or when its noun implies it. A corpus that leaks
 labels teaches the model to answer abilities nobody asked for.
 
 Usage:
-    python generate_recipes.py                 # ~14k positive + 2k negative rows
+    python generate_recipes.py
     python generate_recipes.py --positives 30000 --seed 7
 """
 
@@ -36,24 +28,18 @@ from recipe_schema import ATOM_KEYS, ELEMENT_STATUS, ELEMENTS, SHAPES
 HERE = Path(__file__).parent
 LEXICON = HERE / "recipe_vocab.json"
 
-# Nouns the game's own phrase book dresses in the pointed form: "fireblast" -> Form="Pointed". Spelled
-# out rather than folded into the lexicon so the reason is visible.
+# Nouns the game's own phrase book dresses in the pointed form ("fireblast" -> Pointed).
 POINTED_EXTRA = {"blast", "blasts"}
 
-# Adjectives that name the form on their own: "pointed fireball" is the same request as "fire knife", and
-# the form head has to have seen the word to answer it. Before this list the corpus contained "spiked"
-# only by accident, as a trigram neighbour of "spike", and no "pointed" at all - which is why
-# "pointed fireball" came back refused on the live service.
+# Adjectives that name the form on their own. Before this list the corpus had no "pointed" at all, so
+# "pointed fireball" was refused on the live service.
 FORM_ADJECTIVES = ["pointed", "pointy", "spiked", "spiky", "barbed", "bladed", "jagged", "sharpened"]
 
-# The words whose shape answer is already SINGLE today even though they also sit in the ORB shape list,
-# so the block below may label them SINGLE without contradicting the shape head: "ball" is the ordinary
-# single projectile in the game's own phrase book, and it is the word the element asymmetry showed up on
-# ("water ball" answered, "ice ball" refused).
+# Words in the ORB shape list whose answer is already SINGLE, so the bare-pair block may label them
+# SINGLE without contradicting the shape head ("ball" is the word the element asymmetry showed up on).
 BARE_PAIR_SHAPED_SINGLE = {"ball", "balls"}
 
-# One natural reading per atom. Bare lexicon words are used as well, so the corpus carries both a
-# grammatical and a telegraphic register ("deals damage" and "cone fire damage burn").
+# One natural reading per atom; the bare lexicon words below add the telegraphic register.
 CLAUSES = {
     "DAMAGE": [
         "deals damage", "does damage", "hits hard", "wounds them", "hurts them",
@@ -157,12 +143,10 @@ _CURSOR: dict[str, int] = {}
 
 
 def next_word(key: str, words: list[str]) -> str:
-    """Cycle through a word list instead of sampling it.
+    """Cycle a word list instead of sampling it.
 
-    Sampling leaves words the model has never seen: the first pass used 8 of the 14 authored absorb
-    words and 11 of 21 damage words, so a player typing one of the rest got a confident wrong answer
-    on a word the lexicon had always known about. Cycling costs nothing and guarantees every authored
-    word reaches the corpus at least once per lap.
+    Sampling left authored words unseen (8 of 14 absorb words, 11 of 21 damage words), so a player
+    typing one of the rest got a confident wrong answer on a word the lexicon always knew.
     """
     index = _CURSOR.get(key, 0)
     _CURSOR[key] = index + 1
@@ -172,13 +156,8 @@ def next_word(key: str, words: list[str]) -> str:
 def offensive_atoms(element: str, rng: random.Random) -> list[str]:
     """A castable atom list for one element, balanced across the nine atoms.
 
-    The first version always seeded DAMAGE and could only reach IMPULSE and Poison through a 12%
-    side slot, which left those two atoms with 240 rows against DAMAGE's ten thousand - too few to
-    learn, and exactly the words a player types most ("knockback", "poison"). Here the *primary*
-    atom is itself drawn from a weight table, so every atom is somebody's whole answer.
-
-    A second effect is added just under half the time, and never as a second status: the ruleset
-    carries one status per element and the phrase book never asks for two.
+    The primary atom is drawn from a weight table rather than always DAMAGE, so no atom exists only as a
+    side slot. A second effect is added just under half the time and is never a second status.
     """
     status = ELEMENT_STATUS.get(element)
     primaries: list[tuple[str, float]] = [("DAMAGE", 0.52), ("IMPULSE", 0.14), ("STATUS:Poison", 0.12)]
@@ -197,13 +176,10 @@ def offensive_atoms(element: str, rng: random.Random) -> list[str]:
 
 
 def cue_pool(lexicon: "Lexicon", atom: str) -> list[tuple[str, bool]]:
-    """Every authored way to say one atom, paired with whether it reads as a 3rd-person clause.
+    """Every authored way to say one atom, paired with whether it reads as a clause.
 
-    The CLAUSES table and the authored lexicon are different vocabularies: the table holds what a
-    sentence continues with ("burns them"), the lexicon holds what a player types ("slay", "soggy",
-    "protect me"). Using only the table left half the lexicon invisible to training - 11 of the 21
-    authored damage words never appeared in the corpus at all, so a player typing one of them got a
-    confident wrong answer on a word the project had always known about.
+    CLAUSES holds continuations ("burns them") and the lexicon holds what a player types ("slay",
+    "soggy"); the table alone left half the lexicon out of training.
     """
     clausal = [(phrase, True) for phrase in CLAUSES.get(atom, [])]
     loose = [(word, False) for word in lexicon.atom_words(atom) + BARE.get(atom, [])]
@@ -215,26 +191,17 @@ def compose(element_word: str, shape_word: str | None, noun: str,
             rng: random.Random, keep: tuple[str, ...] = ()) -> str:
     """One sentence built from the label's own parts, never around them.
 
-    The first version chose among templates, and most templates dropped the clause - so five rows in
-    eight carried a status label with no word for it, and the probe replay showed exactly what that
-    teaches: `fire knife` came back with Burn because the only available cue was the element word.
-
-    Two earlier attempts at a fix were both wrong, and both were wrong in the same way, so the rule is
-    written out here plainly: **every non-DAMAGE atom needs its own cue in the sentence.** Requiring
-    only one cue in total still let `storm of solar that does damage` carry a Burn label, and still
-    let `hydro wide rays wet` carry Impulse. Required cues must therefore all appear, together.
-
-    DAMAGE is the one atom allowed to go unspoken, because the offensive noun already implies it -
-    that is the "fire knife" case the whole corpus exists to teach.
+    Every non-DAMAGE atom needs its own cue present in the sentence: requiring one cue in total let a
+    row carry a Burn label with no burn word, which taught Burn on the element word alone. DAMAGE is the
+    one atom allowed to go unspoken, because the offensive noun implies it.
     """
     core = [part for part in (element_word, shape_word, noun) if part]
     head = " ".join(core)
     required = " and ".join(text for text, _ in required_cues)
     everything = " and ".join(text for text, _ in required_cues + optional_cues)
 
-    # A bare cue is a telegraphic word, not a verb phrase, so it can only sit at the end of the
-    # sentence: "ward of snow barrier" reads as shorthand, "ward of snow that barrier" reads as a
-    # bug. Only clause cues - the ones with a space in them - may follow "that"/"which".
+    # A bare cue is a word, not a phrase, so it can only sit at the end of the sentence:
+    # "ward of snow that barrier" reads as a bug.
     telegraphic = any(not clausal for _, clausal in required_cues)
 
     options = [head, f"a {head}"]
@@ -253,27 +220,21 @@ def compose(element_word: str, shape_word: str | None, noun: str,
         base = f"{noun} of {element_word}"
         options.append(base + (f" that {everything}" if everything else ""))
     if shape_word and element_word:
-        # The order a player types when they are not writing a sentence: "cone fire burn", "orb ice".
-        # Every other option is noun-led, so the shape head had only ever seen the shape word in the
-        # middle of a phrase and missed it when it led one.
+        # The order a player types when not writing a sentence: "cone fire burn", "orb ice".
         options.append(f"{shape_word} {element_word}" + (f" {everything}" if everything else ""))
         options.append(f"{shape_word} {element_word} {noun}" + (f" {everything}" if everything else ""))
-        # The other order, which the first version never wrote: a player says "ice orb" far more often
-        # than "orb ice", and with only the shape-led order in training both phrases were answered as
-        # if the model had never seen the words - "ice orb" came back refused on the adjective model.
+        # And the element-led order: "ice orb" is said far more often than "orb ice".
         options.append(f"{element_word} {shape_word}" + (f" {everything}" if everything else ""))
         options.append(f"{element_word} {shape_word} {noun}" + (f" {everything}" if everything else ""))
 
-    # A required cue that no option carries cannot be represented, so it is never generated silently
-    # without it: the filter drops every option that lacks one, and `or options` only covers the
-    # degenerate case where the head itself already contains the cue.
+    # Every option must carry each required cue; `or options` only covers the degenerate case where
+    # the head itself already contains it.
     if required_cues:
         options = [option for option in options
                    if all(text in option for text, _ in required_cues)] or options
 
-    # A word the label depends on must survive the rewrite. The bare shape-led options below drop the
-    # noun, so a "ice cone knife" row (Form Pointed, named by the noun) could be rendered as "ice cone"
-    # - which taught the model to answer "ice cone", a sentence that names no form, with Pointed.
+    # A word the label depends on must survive the rewrite: the shape-led options drop the noun that
+    # names the form, which taught "ice cone" (a sentence naming no form) to answer Pointed.
     if keep:
         options = [option for option in options if all(word in option for word in keep)] or options
 
@@ -286,16 +247,11 @@ def make_positive(lexicon: Lexicon, rng: random.Random) -> dict:
     shape_word = None
     adjective = None
 
-    # Self-buffs are the one family with no noun and no element: "haste", "turn invisible". The
-    # ruleset carries both as phrase-book rows, so the service has to compose them for phrasings the
-    # book does not list, and that means they need rows of their own rather than a share of the
-    # damage rows.
+    # Self-buffs are the one family with no noun and no element: "haste", "turn invisible". The game
+    # has phrase-book rows for both, so the service still has to compose phrasings the book omits.
     if rng.random() < 0.24:
         atom = rng.choice(["SPEED_CHANGE", "VISIBILITY"])
-        # The atom lists mix bare terms ("invisible", "haste") with verb phrases ("hide me",
-        # "cloaks me"). Each register takes its own lead-ins - "let me be hide me" is what happens
-        # when a phrase is spliced where a word belongs - which also keeps the combinatoric pool big
-        # enough that de-duplication cannot starve this family.
+        # Bare terms ("invisible") and verb phrases ("hide me") take different lead-ins.
         words = lexicon.atom_words(atom) + BARE[atom]
         single = [word for word in words if " " not in word]
         phrases = [word for word in words if " " in word]
@@ -328,45 +284,38 @@ def make_positive(lexicon: Lexicon, rng: random.Random) -> dict:
         delivery = "SELF"
         atoms = ["ABSORB"]
         form = None
-        # Deterministic: the game's own phrase-book shield rows are all Shape=Orb, so a coin flip here
-        # would make the shape head unlearnable for the whole self-delivery family.
+        # The phrase book's shield rows are all Shape=Orb, so a coin flip here would make the shape head
+        # unlearnable for the whole self-delivery family.
         shape = "ORB"
     else:
         delivery = "PROJECTILE"
         atoms = offensive_atoms(element, rng)
-        # Label first, sentence second - the rule the whole file follows. Picking the noun first and
-        # deriving the label from it let the adjective rows push Pointed to 60% of every projectile
-        # row, and that prior is strong enough for the form head to answer "Pointed" on a sentence
-        # that names no form at all: "fireball" came back pointed on the first adjective retrain.
+        # Label first, sentence second. Deriving the label from the noun pushed Pointed to 60% of
+        # projectile rows, and that prior was strong enough for the form head to answer Pointed on a
+        # sentence naming no form at all.
         form = "Pointed" if rng.random() < 0.45 else None
         adjective = None
         if form:
-            # Two ways to name it. A form noun ("fire knife") or an adjective carrying the form on
-            # its own ("pointed fireball"), which is the phrasing the service was refusing. The
-            # adjective takes a neutral noun so the adjective is the only thing naming the form:
-            # "pointed knife" would teach nothing that "fire knife" does not already teach.
+            # Two ways to name it: a form noun ("fire knife") or an adjective carrying it ("pointed
+            # fireball"). The adjective takes a neutral noun so it is the only thing naming the form.
             if rng.random() < 0.4:
                 adjective = next_word("form-adjective", FORM_ADJECTIVES)
                 noun = next_word("neutral-noun", lexicon.neutral_nouns)
             else:
                 noun = next_word("form-noun", lexicon.form_nouns)
         else:
-            # No form means no word for one: a neutral noun and never an adjective, or the label
-            # would contradict the sentence it was written into. The exception is the two nouns the
-            # game's own phrase book already dresses in the pointed form ("fireblast" -> Form
-            # Pointed), so a blast is never the ordinary look even though it reads as a neutral noun.
+            # No form means no word for one: a neutral noun, never an adjective. The exception is the
+            # two nouns the phrase book already dresses pointed ("fireblast").
             noun = next_word("neutral-noun", lexicon.neutral_nouns)
             if noun in POINTED_EXTRA:
                 form = "Pointed"
-        # A shape the sentence never names is a shape the model cannot learn. Only widen the shape
-        # when a shape word is actually going to appear, and never beside an adjective, because
-        # "cone pointed fire ball" is not a sentence a player types.
+        # A shape the sentence never names is a shape the model cannot learn: only widen it when a shape
+        # word will appear, and never beside an adjective ("cone pointed fire ball" is not a sentence).
         if rng.random() < 0.35 and not adjective:
             shape = rng.choice(["CONE", "ORB"])
             shape_word = next_word(f"shape:{shape}", lexicon.shape_words(shape))
 
-    # One cue per atom, and DAMAGE is the only atom whose cue may be dropped: the offensive noun
-    # already implies it, which is the "fire knife" behaviour the corpus exists to teach.
+    # One cue per atom; DAMAGE's may be dropped because the offensive noun already implies it.
     pools = {key: cue_pool(lexicon, key) for key in ATOM_KEYS}
     required_cues: list[tuple[str, bool]] = []
     optional_cues: list[tuple[str, bool]] = []
@@ -379,16 +328,14 @@ def make_positive(lexicon: Lexicon, rng: random.Random) -> dict:
 
     element_words = lexicon.elements(element)
     element_word = next_word(f"element:{element}", element_words) if element_words else ""
-    # The adjective rides in front of the element, so the sentence reads "pointed fire ball" and the
-    # glued option below turns it into "pointed fireball". With no element word it rides on the noun,
-    # because a form label on a sentence that never says it is a label the corpus invented.
+    # The adjective rides in front of the element ("pointed fire ball"), so the glued option below still
+    # carries it; with no element word it rides on the noun instead.
     if adjective:
         if element_word:
             element_word = f"{adjective} {element_word}"
         else:
             noun = f"{adjective} {noun}"
-    # Adjective rows need no guard: the adjective sits inside the element word, so every option carries
-    # it. A form noun does, because the bare shape-led options drop the noun that names the form.
+    # A form noun needs keeping: the shape-led options drop the noun that names the form.
     keep = (noun,) if form and not adjective else ()
     text = compose(element_word, shape_word, noun, required_cues, optional_cues, rng, keep=keep)
     if not text:
@@ -406,13 +353,10 @@ def make_positive(lexicon: Lexicon, rng: random.Random) -> dict:
 
 
 def bare_pair_nouns(lexicon: Lexicon) -> list[str]:
-    """The neutral nouns a bare `{element} {noun}` row may carry, one fixed label each.
+    """The neutral nouns a bare `{element} {noun}` row may carry, with one fixed label each.
 
-    Four words are left out because a fixed label would contradict what the corpus already teaches:
-    a multi-word noun never forms a two-word phrase, a `POINTED_EXTRA` noun ("blast") is dressed in the
-    pointed form by the game's own phrase book, and an ORB/CONE shape word is already labelled by its
-    shape wherever it appears - labelling "orb" SINGLE here would make the shape head answer two ways
-    for one word. `BARE_PAIR_SHAPED_SINGLE` is the documented exception.
+    Multi-word nouns, `POINTED_EXTRA` nouns and ORB/CONE shape words are left out: a fixed label would
+    contradict what the corpus already teaches. `BARE_PAIR_SHAPED_SINGLE` is the exception.
     """
     shaped = set(lexicon.shape_words("CONE")) | set(lexicon.shape_words("ORB"))
     nouns: list[str] = []
@@ -428,16 +372,10 @@ def bare_pair_nouns(lexicon: Lexicon) -> list[str]:
 def make_bare_pairs(lexicon: Lexicon) -> list[dict]:
     """Every element word against every eligible neutral noun, with ONE label for the whole family.
 
-    A bare phrase names a shape and a damage ability and nothing else, so the label cannot depend on
-    which element was swapped in. It did: on the live service `water ball` and `fire ball` answered but
-    `ice ball` was refused, because the atoms head scored DAMAGE at 0.465 for ICE against the 0.5 floor
-    while WATER reached 0.980. The element head was right in all three cases - only the effect list moved
-    with the element, which is exactly the inconsistency a player reads as a bug.
-
-    So these rows are generated deterministically (no rng, no clauses, spaced only: the encoder splits
-    compounds, so "iceball" encodes to the same tokens as "ice ball") and are written BEFORE the sampled
-    positives, so the canonical reading wins the sentence de-duplication instead of losing to a random
-    sampled label.
+    A bare phrase names a shape and a damage ability and nothing else, so the label cannot depend on the
+    element. It did: `ice ball` was refused while `water ball` scored 0.980, because the atoms head moved
+    with the element. These rows are deterministic and written before the sampled positives, so the
+    canonical reading wins the de-duplication.
     """
     rows: list[dict] = []
     nouns = bare_pair_nouns(lexicon)
@@ -463,8 +401,7 @@ def make_negative(lexicon: Lexicon, rng: random.Random) -> dict:
     style = rng.random()
     word = rng.choice(lexicon.refusals)
     if style < 0.55:
-        # Same de-duplication arithmetic as the self-buff family: a lead/tail cross-product keeps
-        # roughly four thousand distinct refusals from sixty-five words instead of a few hundred.
+        # A lead/tail cross-product keeps roughly four thousand distinct refusals from 65 words.
         lead = rng.choice(["", "", "", "can you ", "please ", "just ", "i want to ", "i want a ",
                            "give me a ", "make me a ", "turn on the ", "turn off the ", "let me ",
                            "i need ", "somebody ", "quick ", "go "])
