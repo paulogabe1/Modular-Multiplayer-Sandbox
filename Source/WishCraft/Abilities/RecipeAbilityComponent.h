@@ -1,7 +1,7 @@
 // The pawn's equipped loadout: server-authoritative activation and a per-slot cooldown.
 //
-// The recipes live here, rather than on the PlayerController's loadout manager, because this is the
-// component that owns the RPC and the cooldown, and it exists on the machine that casts.
+// The recipes live here rather than on the loadout manager because this is the component that owns the RPC
+// and the cooldown, and it exists on the machine that casts.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -23,17 +23,16 @@ public:
 	/**
 	 * This pawn's loadout, published by UAbilityLoadoutManager from the replicated ruleset.
 	 *
-	 * Index is the ability slot: slot 0 is the first ability key, slot 1 the second, and so on. The
-	 * mapping is positional on purpose. A recipe's tags are derived from its effects, so a recipe that
-	 * both damages and slows carries two of them, and no single tag could name its key without a
-	 * tie-break that the player would have to be told.
+	 * Index is the ability slot. Positional on purpose: a recipe's tags are derived from its effects, so one
+	 * that both damages and slows carries two, and no single tag could name its key without a tie-break the
+	 * player would have to be told.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Recipe")
 	TArray<FAbilityRecipe> Recipes;
 
 	/**
-	 * Called from input on the owning client. Routes to the server, which is the only machine that may
-	 * spawn a projectile or apply damage.
+	 * Called from input on the owning client; routes to the server, the only machine that may spawn a
+	 * projectile or apply damage.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Recipe")
 	void RequestActivateSlot(int32 Slot);
@@ -55,18 +54,15 @@ public:
 	void SetRecipes(const TArray<FAbilityRecipe>& InRecipes);
 
 	/**
-	 * Plays the delivery's shared cast effect on every machine, and draws the shape's radius for shapes
-	 * that have one, which is the only place a player can learn how far an Orb reaches.
+	 * Plays the delivery's shared cast effect on every machine, and draws the shape's radius where it has one:
+	 * the only place a player can learn how far an Orb reaches.
 	 *
-	 * The element travels as its identity rather than as a colour, so every machine resolves the same
-	 * ruleset row and the flat colours and the gradients that follow all come from that one place.
+	 * The element travels as an identity so every machine resolves the same ruleset row, and AbilityName as
+	 * text because only the caster holds the recipe: a machine receiving a delivery, shape and element cannot
+	 * tell two abilities of the same shape apart.
 	 *
-	 * AbilityName travels as text because only the caster's side holds the recipe it came from: a machine
-	 * receiving a delivery, a shape and an element cannot tell two abilities of the same shape apart, and the
-	 * floating label has to say which one was just cast.
-	 *
-	 * Cosmetic only, and deliberately Unreliable: the server has already decided the outcome by the time
-	 * this runs, so a dropped effect costs a visual and never a rule.
+	 * Cosmetic only, and deliberately Unreliable: the outcome is already decided, so a dropped effect costs a
+	 * visual and never a rule.
 	 */
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlayCastEffect(EDelivery Delivery, EShape Shape, EElement Element, FVector Location,
@@ -83,19 +79,15 @@ protected:
 	TObjectPtr<UDeliveryBehavior> CachedDelivery = nullptr;
 
 	/**
-	 * The name this pawn is showing right now, so the next cast can clear it before drawing its own.
-	 *
-	 * Per machine, because each machine spawns its own label off the same multicast and there is nothing here
-	 * for them to agree on. Weak, because the label destroys itself on its own lifetime and this must not be
-	 * the thing keeping a dead component alive.
+	 * The name this pawn is showing right now, so the next cast can clear it. Per machine, since each spawns
+	 * its own label. Weak, because the label destroys itself and this must not keep a dead component alive.
 	 */
 	TWeakObjectPtr<UNiagaraComponent> ActiveAbilityText;
 
 	/**
-	 * Server world time at which each slot is usable again, parallel to Recipes.
-	 *
-	 * A plain float rather than a timer per slot: a cooldown is a fact about a moment, not something
-	 * that needs a callback, and nothing has to be cleaned up when the loadout changes.
+	 * Server world time at which each slot is usable again, parallel to Recipes. A plain float rather than a
+	 * timer per slot: a cooldown is a fact about a moment, and nothing needs cleaning up when the loadout
+	 * changes.
 	 */
 	TArray<float> SlotReadyServerTime;
 

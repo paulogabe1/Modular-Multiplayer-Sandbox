@@ -30,10 +30,8 @@ struct FDeliveryConstraints
 /**
  * One ability as a player might name it, and the recipe that name means.
  *
- * This is the intent layer's first, deterministic step. A sentence layer can come later, but a phrase
- * like "water shield" has to become a recipe before anything can be said about parameters. Synonyms are
- * a list on the row rather than a separate asset, so a word that turns out to be wrong is corrected in
- * the one row it belongs to and cannot drift away from the recipe it names.
+ * Synonyms are a list on the row rather than a separate asset, so a wrong word is corrected in the one row
+ * it belongs to and cannot drift from the recipe it names.
  */
 USTRUCT(BlueprintType)
 struct FRecipePhrase
@@ -51,9 +49,8 @@ struct FRecipePhrase
 /**
  * The composition model's rules, as data.
  *
- * Section 5.6 is structural, so a hand-filled combination matrix would be 240 rows of which a handful
- * are legal, and would drift the moment a value was added. Four delivery rows plus one tag cap express
- * every rule exactly.
+ * Section 5.6 is structural, so a hand-filled matrix would be 240 rows of which a handful are legal, and
+ * would drift the moment a value was added. Four delivery rows plus one tag cap express every rule exactly.
  */
 UCLASS(BlueprintType)
 class URulesetDataAsset : public UPrimaryDataAsset
@@ -97,10 +94,9 @@ public:
 	/**
 	 * The recipes a fresh match starts with, seeded into AWishCraftGameState at BeginPlay.
 	 *
-	 * Authored here rather than in project settings because this is a DataAsset: its details panel edits an
-	 * array of recipes directly, where a config array in an ini is awkward to write and its CDO does not
-	 * refresh without a restart. The three prototype abilities live here, next to the rules that validate
-	 * them, so a recipe and the ruleset it must satisfy cannot drift apart.
+	 * A DataAsset rather than project settings: the details panel edits the array directly, where a config
+	 * array in an ini is awkward to write and its CDO does not refresh without a restart. The prototypes sit
+	 * here, next to the rules that validate them, so the two cannot drift apart.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ruleset")
 	TArray<FAbilityRecipe> DefaultLoadout;
@@ -109,7 +105,7 @@ public:
 	 * The phrases the intent layer understands, and the recipe each one names.
 	 *
 	 * An array rather than a map for the same reason the loadout is: a map's iteration order is not stable
-	 * enough to say which row wins a tie, and a comment is cheaper than a tie-break rule nobody can see.
+	 * enough to say which row wins a tie.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ruleset")
 	TArray<FRecipePhrase> PhraseBook;
@@ -120,9 +116,9 @@ public:
 	const FDeliveryConstraints* FindDelivery(EDelivery InDelivery) const;
 
 	/**
-	 * The derivation that replaces a hand-assigned role: the union of the tags of the recipe's effects,
-	 * where a Status contributes its template's tags and every other effect its definition's tags.
-	 * Fails when an effect or a status template has no row, which is how "unknown is rejected" holds.
+	 * The union of the tags of the recipe's effects, where a Status contributes its template's tags and every
+	 * other effect its definition's tags. Fails on an effect or status template with no row, which is how
+	 * "unknown is rejected" holds.
 	 */
 	bool CollectTags(const FAbilityRecipe& Recipe, TArray<EEffectTag>& OutTags, FString& OutError) const;
 
@@ -142,19 +138,17 @@ public:
 	 * Resolves a typed phrase to the recipe it names.
 	 *
 	 * An exact normalised match wins outright, so a verbatim phrase is never overruled by a longer row that
-	 * merely shares a word with it. Otherwise the longest row whose words all appear in the input is used,
-	 * which is what makes "a water shield please" land on "water shield". A miss fails loudly and lists the
-	 * vocabulary, because a closed set that says nothing teaches the player nothing.
+	 * merely shares a word. Otherwise the longest row whose words all appear in the input is used, which is
+	 * what makes "a water shield please" land on "water shield". A miss fails and lists the vocabulary.
 	 */
 	bool ResolvePhrase(const FString& InPhrase, FAbilityRecipe& OutRecipe, FString& OutError) const;
 
 	/**
 	 * The phrase a recipe is best named by, for the readout that shows what the loadout already holds.
 	 *
-	 * Recipe equality ignores effect order, so a row still names this recipe after its effects were reordered -
-	 * the same comparison the loadout uses to refuse a duplicate. A row that names the recipe but offers no
-	 * spelling is skipped rather than ending the search, and a recipe no row names reports false with an empty
-	 * phrase, which is what leaves the caller to describe it some other way.
+	 * Recipe equality ignores effect order, so a row still names this recipe after its effects were reordered.
+	 * A row that names the recipe but offers no spelling is skipped, and a recipe no row names reports false
+	 * with an empty phrase.
 	 */
 	bool FindPhrase(const FAbilityRecipe& Recipe, FString& OutPhrase) const;
 
@@ -163,10 +157,9 @@ public:
 	 * Writes Tools/intent_model/recipe_labels.json: every value this build can be asked for, in the wire
 	 * spelling the composition service speaks.
 	 *
-	 * Here rather than in a script because this asset is what decides the answer. Elements and Effects say
-	 * which of those exist, the delivery and shape switches say which of them run, and the cosmetics asset
-	 * says which forms are authored, so the file is a reading of the project rather than a list to keep in
-	 * step with it. A value added to the game cannot be missing from the service's vocabulary.
+	 * Here rather than in a script because this asset is what decides the answer: Elements and Effects say
+	 * which exist, the delivery and shape switches say which run, the cosmetics asset says which forms are
+	 * authored. A value added to the game cannot be missing from the service's vocabulary.
 	 */
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Ruleset")
 	void ExportWireLabels();

@@ -42,20 +42,15 @@ DEFINE_LOG_CATEGORY(LogSandbox);
 
 AWishCraftCharacter::AWishCraftCharacter()
 {
-	// Set size for collision capsule
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
 		
-	// Don't rotate when the controller rotates. Let that just affect the camera.
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
 	bUseControllerRotationRoll = false;
 
-	// Configure character movement
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0.0f, 500.0f, 0.0f);
 
-	// Note: For faster iteration times these variables, and many more, can be tweaked in the Character Blueprint
-	// instead of recompiling to adjust them
 	GetCharacterMovement()->JumpZVelocity = 500.f;
 	GetCharacterMovement()->AirControl = 0.35f;
 	GetCharacterMovement()->MaxWalkSpeed = 500.f;
@@ -63,31 +58,24 @@ AWishCraftCharacter::AWishCraftCharacter()
 	GetCharacterMovement()->BrakingDecelerationWalking = 2000.f;
 	GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
 
-	// Create a camera boom (pulls in towards the player if there is a collision)
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->TargetArmLength = 400.0f;
 	CameraBoom->bUsePawnControlRotation = true;
 
-	// Create a follow camera
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
 
-	// Health lives on the character so projectiles and the match flow share one source of truth
+	// On the character so projectiles and the match flow share one source of truth.
 	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
 
-	// Recipe-path state. Additive on purpose: the token components are created by the loadout manager and
-	// are untouched by any of this.
+	// Additive: the token components belong to the loadout manager and are untouched by these.
 	StatusEffects = CreateDefaultSubobject<UStatusEffectComponent>(TEXT("StatusEffects"));
 	RecipeAbility = CreateDefaultSubobject<URecipeAbilityComponent>(TEXT("RecipeAbility"));
 
-	// Cosmetic feedback is authored on the character Blueprint, in the Feedback category: hit effect and
-	// sound, death effect and sound, spawn effect and sound, and the impact shake. Nothing here names an
-	// asset, so a hit reaction is retargeted in the details panel rather than in a rebuild.
+	// Hit, death and spawn feedback plus the impact shake are set on the character Blueprint.
 
-	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
-	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
 }
 
 void AWishCraftCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -99,7 +87,7 @@ void AWishCraftCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 
 void AWishCraftCharacter::SetInvisible(bool bNewInvisible)
 {
-	// The server owns the flag; every client mirrors it through OnRep_Invisible
+	// Server-authoritative; every client mirrors it through OnRep_Invisible.
 	if (!HasAuthority() || bInvisible == bNewInvisible)
 	{
 		return;
@@ -127,9 +115,9 @@ void AWishCraftCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// ApplyDamage only runs on the server, so OnDeath only ever fires there. OnHealthChanged is
-	// different: it fires on the server from ApplyDamage and on every client from OnRep_Health,
-	// which is exactly what makes damage feedback visible to the player who took it.
+	// OnDeath fires on the server only (ApplyDamage is server-only). OnHealthChanged fires on the server
+	// from ApplyDamage and on every client from OnRep_Health, which is what makes damage feedback
+	// visible to the player who took it.
 	if (HealthComponent)
 	{
 		HealthComponent->OnDeath.AddDynamic(this, &AWishCraftCharacter::HandleDeath);
@@ -141,28 +129,24 @@ void AWishCraftCharacter::BeginPlay()
 
 void AWishCraftCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
-	// Recipe ability. A raw key binding on purpose: it needs no InputAction or mapping-context asset, so the
-	// recipe path is proven without touching the input assets the token build already uses.
+	// Raw key on purpose: no InputAction or mapping context needed, so the recipe path leaves the token
+	// input assets alone.
 	if (PlayerInputComponent && RecipeAbility)
 	{
 		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AWishCraftCharacter::OnRecipeAbility);
 	}
 
-	// Set up action bindings
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent)) {
 		
-		// Jumping
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 
-		// Moving
 		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AWishCraftCharacter::Move);
 		EnhancedInputComponent->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &AWishCraftCharacter::Look);
 
-		// Looking
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AWishCraftCharacter::Look);
 
-		// Ability slots - guarded because the assets are assigned on the character Blueprint
+		// Guarded: these assets are assigned on the character Blueprint.
 		if (AbilityOffenseAction)
 		{
 			EnhancedInputComponent->BindAction(AbilityOffenseAction, ETriggerEvent::Started, this, &AWishCraftCharacter::OnAbilityOffense);
@@ -194,11 +178,7 @@ void AWishCraftCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	}
 }
 
-/**
- * Each player picks their own view. The preference lives on this machine's PlayerController, so a
- * client switching to the follow camera leaves the host's screen alone. It defaults to the shared
- * framing camera, which is the framing this game is built around.
- */
+/** Per-machine view choice, stored on this machine's PlayerController so it never affects the host. */
 void AWishCraftCharacter::ToggleSharedCamera()
 {
 	APlayerController* PlayerController = Cast<APlayerController>(GetController());
@@ -207,15 +187,14 @@ void AWishCraftCharacter::ToggleSharedCamera()
 		return;
 	}
 
-	// Derive the current mode from the live view target, not from the stored flag: the flag says what
-	// was asked for, the view target says what this machine actually has.
+	// Read the live view target, not the stored flag: the flag says what was asked for.
 	ASharedCameraManager* SharedCamera = Cast<ASharedCameraManager>(
 		UGameplayStatics::GetActorOfClass(this, ASharedCameraManager::StaticClass()));
 
 	const bool bIsSharedNow = SharedCamera && PlayerController->GetViewTarget() == SharedCamera;
 	const bool bWantsShared = !bIsSharedNow && SharedCamera != nullptr;
 
-	// The controller outlives this pawn, so the choice belongs there; the pawn's flag only mirrors it.
+	// The controller outlives the pawn, so the choice belongs there.
 	if (AWishCraftPlayerController* WishController = Cast<AWishCraftPlayerController>(PlayerController))
 	{
 		WishController->bPrefersSharedCamera = bWantsShared;
@@ -247,13 +226,13 @@ void AWishCraftCharacter::ApplyPreferredCamera()
 	ASharedCameraManager* SharedCamera = Cast<ASharedCameraManager>(
 		UGameplayStatics::GetActorOfClass(this, ASharedCameraManager::StaticClass()));
 
-	// Otherwise the controller re-targets this pawn the moment it is possessed and undoes the choice.
+	// Otherwise the controller re-targets this pawn on possession and undoes the choice.
 	PlayerController->bAutoManageActiveCameraTarget = false;
 
 	if (bWantsShared && !SharedCamera)
 	{
-		// The manager is a separate level actor: on a client it can arrive after this pawn is possessed.
-		// The timer started at possession keeps calling back until it exists.
+		// Separate level actor: on a client it can arrive after possession, so the timer keeps calling
+		// back until it exists.
 		return;
 	}
 
@@ -278,9 +257,9 @@ void AWishCraftCharacter::NotifyControllerChanged()
 {
 	Super::NotifyControllerChanged();
 
-	// The one hook that fires after possession on BOTH machines: from PossessedBy on the server (which
-	// runs after the pawn's BeginPlay, where no controller exists yet) and from OnRep_Controller on a
-	// client. It also fires on unpossess, which ApplyPreferredCamera tolerates.
+	// The one hook that fires after possession on both machines: PossessedBy on the server (after
+	// BeginPlay, when no controller exists yet) and OnRep_Controller on a client. Also fires on
+	// unpossess, which ApplyPreferredCamera tolerates.
 	ApplyPreferredCamera();
 
 	if (UWorld* World = GetWorld())
@@ -361,27 +340,20 @@ void AWishCraftCharacter::HandleDeath(AActor* Killer)
 
 void AWishCraftCharacter::Move(const FInputActionValue& Value)
 {
-	// input is a Vector2D
 	FVector2D MovementVector = Value.Get<FVector2D>();
 
-	// route the input
 	DoMove(MovementVector.X, MovementVector.Y);
 }
 
 void AWishCraftCharacter::Look(const FInputActionValue& Value)
 {
-	// input is a Vector2D
 	FVector2D LookAxisVector = Value.Get<FVector2D>();
 
-	// route the input
 	DoLook(LookAxisVector.X, LookAxisVector.Y);
 }
 
-/**
- * Returns the framing camera when it currently owns the view. The shared camera is a separate actor,
- * so while it is the view target neither the control rotation nor this character's own rotation is
- * the rotation the player is looking through - the manager pawn is.
- */
+/** The framing camera while it owns the view. It is a separate actor, so the rotation the player
+ * looks through is the manager pawn's, not this character's. */
 static ASharedCameraManager* GetActiveSharedCamera(const AController* Controller)
 {
 	const APlayerController* PlayerController = Cast<APlayerController>(Controller);
@@ -392,7 +364,6 @@ void AWishCraftCharacter::DoMove(float Right, float Forward)
 {
 	if (GetController() != nullptr)
 	{
-		// find out which way is forward
 		FRotator Rotation = GetController()->GetControlRotation();
 
 		// While the framing camera owns the view, steer by what the camera sees rather than by this
@@ -410,13 +381,10 @@ void AWishCraftCharacter::DoMove(float Right, float Forward)
 
 		const FRotator YawRotation(0, Rotation.Yaw, 0);
 
-		// get forward vector
 		const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
 
-		// get right vector 
 		const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
 
-		// add movement 
 		AddMovementInput(ForwardDirection, Forward);
 		AddMovementInput(RightDirection, Right);
 	}
@@ -433,7 +401,6 @@ void AWishCraftCharacter::DoLook(float Yaw, float Pitch)
 			return;
 		}
 
-		// add yaw and pitch input to controller
 		AddControllerYawInput(Yaw);
 		AddControllerPitchInput(Pitch);
 	}
@@ -441,21 +408,16 @@ void AWishCraftCharacter::DoLook(float Yaw, float Pitch)
 
 void AWishCraftCharacter::DoJumpStart()
 {
-	// signal the character to jump
 	Jump();
 }
 
 void AWishCraftCharacter::DoJumpEnd()
 {
-	// signal the character to stop jumping
 	StopJumping();
 }
 
-/**
- * A hit should be felt, not only seen. Only local controllers are shaken: a remote client's view is its
- * own business, and it plays its own copy of this from its own OnRep. Which shake it is belongs to the
- * pawn, which is why the class is passed in rather than named here.
- */
+/** Only local controllers are shaken; a remote client plays its own copy from its own OnRep. The
+ * shake class belongs to the pawn, which is why it is passed in rather than named here. */
 static void PlayImpactCameraShake(UWorld* World, UClass* ShakeClass, float Scale)
 {
 	if (!World || !ShakeClass || Scale <= 0.f)
@@ -481,11 +443,9 @@ void AWishCraftCharacter::Tick(float DeltaSeconds)
 
 	UpdateShieldAura();
 
-	// Visibility is the one effect with no consequence beyond what is drawn, so it is applied here rather than
-	// in the effect runner: the component keeps the replicated alpha, and each machine hides its own copy of
-	// the pawn from that number. Nothing is sent - the server, the owner and the opponent all read the same
-	// replicated value - and the restore on expiry arrives the same way, when the alpha goes back to 1.
-	// SetActorHiddenInGame is a no-op when the value has not changed, so polling costs nothing between casts.
+	// Visibility is applied here rather than in the effect runner: each machine hides its own pawn from
+	// the replicated alpha, so nothing is sent. The restore arrives the same way, when alpha goes back to 1.
+	// SetActorHiddenInGame is a no-op when unchanged, so polling costs nothing between casts.
 	if (StatusEffects)
 	{
 		SetActorHiddenInGame(FMath::IsNearlyZero(StatusEffects->GetVisibilityAlpha()));
@@ -494,8 +454,8 @@ void AWishCraftCharacter::Tick(float DeltaSeconds)
 
 FVector AWishCraftCharacter::ShieldFeetOffset(const FVector& CosmeticsOffset) const
 {
-	// The root is the capsule, whose origin is the middle of the body, so the character's lowest point is
-	// half a collision height below it. Same call the blast ring uses to reach the floor.
+	// The root is the capsule, whose origin is mid-body, so the lowest point is half a collision height
+	// below it. Same call the blast ring uses to reach the floor.
 	return FVector(CosmeticsOffset.X, CosmeticsOffset.Y, CosmeticsOffset.Z - GetSimpleCollisionHalfHeight());
 }
 
@@ -514,10 +474,9 @@ void AWishCraftCharacter::UpdateShieldAura()
 
 	if (bShielded && !ShieldAura)
 	{
-		// Never auto-destroyed: this one component is worn for the whole match and switched on and off,
-		// because a shield can be cast again a second after the last one drained.
-		// The shell stands on the character's lowest point rather than on the root, which is the middle of
-		// the body; the row's offset is a nudge on top of that, so zero puts the effect on the floor.
+		// Never auto-destroyed: one component is worn for the whole match and switched on and off, since a
+		// shield can be recast a second after the last one drained. The shell stands on the character's
+		// lowest point; the row's offset is a nudge on top of that, so zero puts it on the floor.
 		ShieldAura = UNiagaraFunctionLibrary::SpawnSystemAttached(AuraSystem, GetRootComponent(), NAME_None,
 			ShieldFeetOffset(Cosmetics->ShieldOffset), FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset,
 			/*bAutoDestroy*/ false);
@@ -543,16 +502,15 @@ void AWishCraftCharacter::UpdateShieldAura()
 		ShieldAura->SetRelativeLocation(DesiredOffset);
 	}
 
-	// The element the shield was made from supplies both the colours it burns along and the parameter name
-	// they are written to. Resolved once, so the flat tint below and the gradients under it cannot disagree
-	// about which parameter they paint.
+	// The shield's element supplies both the colours and the parameter name they are written to, resolved
+	// once so the flat tint and the gradients cannot disagree about which parameter they paint.
 	const EElement ShieldElement = StatusEffects->GetShieldElement();
 	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
 	const UElementDefinition* Element = Rules ? Rules->FindElement(ShieldElement) : nullptr;
 
-	// A shield can be recast with another element while an older one is still draining, so the colour is
-	// read from the newest pool rather than baked in when the component was spawned. Pools made by a source
-	// with no element carry zero alpha, and those keep the authored ShieldColor.
+	// A shield can be recast with another element while an older one still drains, so the colour is read
+	// from the newest pool rather than baked in at spawn. Pools with no element carry zero alpha and keep
+	// the authored ShieldColor.
 	if (bShielded)
 	{
 		const FLinearColor Tint = StatusEffects->GetShieldColor();
@@ -569,9 +527,9 @@ void AWishCraftCharacter::UpdateShieldAura()
 		}
 	}
 
-	// Written onto the component rather than into the shared system, so two players holding shields of
-	// different elements disagree here and nowhere else. Niagara only reads a data interface when it builds
-	// an instance, so this runs on a recast rather than every Tick.
+	// Written onto the component, not the shared system, so two players holding different elements disagree
+	// here and nowhere else. Niagara reads a data interface only when it builds an instance, so this runs on
+	// a recast rather than every Tick.
 	if (ShieldElement != LastShieldElement)
 	{
 		LastShieldElement = ShieldElement;

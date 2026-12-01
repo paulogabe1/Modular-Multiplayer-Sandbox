@@ -30,21 +30,16 @@
 
 namespace
 {
-	/**
-	 * One statement of one fact, shared by every remaining entry point, so the retirement of the
-	 * token loadout cannot be described three slightly different ways.
-	 */
+	/** One statement of one fact, so no entry point words the token-loadout retirement differently. */
 	const TCHAR* RetiredRuleMessage = TEXT("Abilities are named by a phrase now: type one such as \"water "
 		"shield\" and it takes the next slot of your kit. The ability keys still cast what is in the kit.");
 
 	/**
-	 * Wire labels the composition service speaks, built by RecipeText::BuildWireLabels out of the game's own
-	 * data rather than written here: the ruleset's maps say which elements and effects exist, and the
-	 * delivery and shape switches say which of those run. Parsing is by label and never by index, so the
-	 * model can be retrained without this file moving. A value with no label is a value the model cannot
-	 * ask for, which is how an unimplemented delivery stays unreachable.
+	 * Wire labels come from RecipeText::BuildWireLabels, so they follow the ruleset's maps and the model can be
+	 * retrained without this file moving. Parsing is by label, never index; a value with no label is one the
+	 * model cannot ask for, which is how an unimplemented delivery stays unreachable.
 	 */
-	/** The four lists, rebuilt per call because they follow the ruleset: one that loads late must widen them. */
+	/** Rebuilt per call because they follow the ruleset: one that loads late must widen them. */
 	void BuildLabels(TArray<FString>& OutElements, TArray<FString>& OutDeliveries,
 		TArray<FString>& OutShapes, TArray<FString>& OutEffects)
 	{
@@ -60,10 +55,8 @@ namespace
 	}
 
 	/**
-	 * Enum for one wire label. False when this build does not know the label.
-	 *
-	 * An empty entry is skipped rather than matched: an empty entry is a value this build cannot ask for, and
-	 * matching it would let a blank field name the one value that has to stay out of reach.
+	 * Enum for one wire label; false when this build does not know it. An empty entry is skipped rather than
+	 * matched, since matching it would let a blank field name the one value that has to stay out of reach.
 	 */
 	template <typename TEnum>
 	bool ValueOf(const TArray<FString>& Labels, const FString& Label, TEnum& OutValue)
@@ -97,10 +90,9 @@ namespace
 	/**
 	 * Reads { "recipe": {...}, "confidence": 0.97 } into OutRecipe.
 	 *
-	 * A label this build does not know is a rejection, not a default: a silently defaulted element is a
-	 * wrong ability with no reason shown for it, which is exactly what the correction loop exists to
-	 * avoid. Effects this build cannot name are dropped, because one unknown child is not worth refusing
-	 * an otherwise readable ability over.
+	 * An unknown label is a rejection rather than a default: a silently defaulted element is a wrong ability
+	 * with no reason shown for it. Effects this build cannot name are dropped instead, because one unknown
+	 * child is not worth refusing a readable ability over.
 	 */
 	bool ParseComposedRecipeJson(const FString& Content, FAbilityRecipe& OutRecipe, float& OutConfidence, FString& OutError)
 	{
@@ -180,12 +172,10 @@ namespace
 					continue;
 				}
 
-				// The answer names slots and never emits a number, so any argument it leaves out has to
-				// come from the effect's own definition. Zero is not a neutral fallback here: it sits
-				// outside Damage's 1..200 range, so ClampEffectSpec resolves it to the minimum - every
-				// composed hit would land as 1 damage, an Absorb as a 1-point shield for 1 second, a
-				// SpeedChange as a 0.1x crawl, and an Impulse as nothing at all, because that path
-				// returns early on Amount <= 0.
+				// The answer names slots, never numbers, so any argument it omits comes from the effect's own
+				// definition. Zero is not neutral here: it sits outside Damage's 1..200 range, so ClampEffectSpec
+				// resolves it to the minimum and every composed hit lands as 1 damage, an Absorb as a 1-point
+				// shield for 1 second, an Impulse as nothing (Amount <= 0 returns early).
 				if (const URulesetDataAsset* Rules = URecipeSettings::GetRuleset())
 				{
 					if (const UEffectDefinition* Definition = Rules->FindEffect(Effect.EffectType))
@@ -223,10 +213,8 @@ namespace
 
 	/**
 	 * Writes one recipe as the object named Identifier, in the label vocabulary the service speaks, so a label
-	 * round-trips.
-	 *
-	 * The name is a parameter because an unnamed WriteObjectStart() is only legal at the document root or inside an
-	 * array. Started as the value of a key it trips CanWriteObjectWithoutIdentifier() and asserts.
+	 * round-trips. The name is a parameter because an unnamed WriteObjectStart() is only legal at the document
+	 * root or inside an array; as a keyed value it trips CanWriteObjectWithoutIdentifier() and asserts.
 	 */
 	void WriteRecipe(const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>>& Writer, const FAbilityRecipe& Recipe, const TCHAR* Identifier)
 	{
@@ -282,15 +270,12 @@ void AWishCraftPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// only spawn touch controls on local player controllers
 	if (IsLocalPlayerController() && ShouldUseTouchControls())
 	{
-		// spawn the mobile controls widget
 		MobileControlsWidget = CreateWidget<UUserWidget>(this, MobileControlsWidgetClass);
 
 		if (MobileControlsWidget)
 		{
-			// add the controls to the player screen
 			MobileControlsWidget->AddToPlayerScreen(0);
 
 		} else {
@@ -318,9 +303,8 @@ void AWishCraftPlayerController::OnPossess(APawn* InPawn)
 		return;
 	}
 
-	// The rules live on the GameState, so any controller - including one that joined after the host
-	// typed them - pulls them from that single replicated source. A fresh spawn starts with empty
-	// States, so every cooldown is expired by design.
+	// The rules live on the GameState, so even a controller that joined after the host typed them pulls
+	// them from that one replicated source. A fresh pawn starts with empty States, so cooldowns are expired.
 	AbilityLoadoutManager->PullRulesetFromGameState();
 	AbilityLoadoutManager->PushLoadoutToPawn();
 }
@@ -339,10 +323,8 @@ void AWishCraftPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 
-	// only add IMCs for local player controllers
 	if (IsLocalPlayerController())
 	{
-		// Add Input Mapping Contexts
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 		{
 			for (UInputMappingContext* CurrentContext : DefaultMappingContexts)
@@ -350,7 +332,6 @@ void AWishCraftPlayerController::SetupInputComponent()
 				Subsystem->AddMappingContext(CurrentContext, 0);
 			}
 
-			// only add these IMCs if we're not using mobile touch input
 			if (!ShouldUseTouchControls())
 			{
 				for (UInputMappingContext* CurrentContext : MobileExcludedMappingContexts)
@@ -393,8 +374,7 @@ bool AWishCraftPlayerController::SubmitRuleText(const FString& RuleText, FString
 		return false;
 	}
 
-	// Accepted, not yet applied: the answer arrives on the HTTP callback, which is why the pending flag is
-	// set here rather than around the call.
+	// Accepted, not yet applied: the answer arrives on the HTTP callback, so the flag is set here.
 	bRuleRequestPending = true;
 	RequestComposedRecipe(RuleText.TrimStartAndEnd());
 	return true;
@@ -495,9 +475,9 @@ void AWishCraftPlayerController::ApplyKeywordFallback(const FString& RuleText, c
 {
 	UE_LOG(LogSandbox, Warning, TEXT("Composition fallback: %s"), *Reason);
 
-	// The phrase book is the layer under the model: a sentence a row already names needs no composition,
-	// and it is the only path that can answer with the service down. The manager call is made directly
-	// rather than through ApplyPhrase so this reports exactly once.
+	// The phrase book is the layer under the model: a sentence a row already names needs no composition, and
+	// it is the only path that answers with the service down. Called directly rather than through ApplyPhrase
+	// so this reports exactly once.
 	UAbilityLoadoutManager* Manager = GetLoadoutManager();
 	FString PhraseError;
 	if (Manager && Manager->ServerAddPhrase(RuleText, PhraseError))
@@ -515,9 +495,8 @@ void AWishCraftPlayerController::FinishRuleRequest(bool bApplied, const FString&
 	bRuleRequestPending = false;
 	PendingIntentRequest.Reset();
 
-	// Local confirmation tone. SubmitRuleText is authority-only, so the machine that reaches here is
-	// the host's own, and a rule panel is that host's screen rather than a world event - hence 2D. Which
-	// tone it is, is authored on the controller Blueprint.
+	// Local confirmation tone: SubmitRuleText is authority-only, so the machine here is the host's own and a
+	// rule panel is that host's screen rather than a world event - hence 2D. The tone is set on the Blueprint.
 	if (bApplied && ConfirmSound)
 	{
 		UGameplayStatics::PlaySound2D(this, ConfirmSound);
@@ -613,8 +592,8 @@ void AWishCraftPlayerController::SetRuleWidgetVisible(bool bVisible)
 			UClass* WidgetClass = RuleWidgetClass ? RuleWidgetClass.Get() : nullptr;
 			if (!WidgetClass)
 			{
-				// Authored on the controller Blueprint. A path here would be a second source of truth for a
-				// class the CDO already carries, and the two can disagree without either looking wrong.
+				// Authored on the controller Blueprint: a path here would be a second source of truth for a
+				// class the CDO already carries.
 				UE_LOG(LogSandbox, Warning, TEXT("No rule widget class is set on %s (Rules > Rule Widget Class)."),
 					*GetClass()->GetName());
 				return;
@@ -766,6 +745,5 @@ bool AWishCraftPlayerController::RecordRecipeFeedback(const TCHAR* Verdict, cons
 
 bool AWishCraftPlayerController::ShouldUseTouchControls() const
 {
-	// are we on a mobile platform? Should we force touch?
 	return SVirtualJoystick::ShouldDisplayTouchInterface() || bForceTouchControls;
 }

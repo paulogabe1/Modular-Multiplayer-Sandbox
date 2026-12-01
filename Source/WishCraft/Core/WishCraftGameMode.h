@@ -6,10 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "WishCraftGameMode.generated.h"
 
-/**
- *  Simple GameMode for a third person game
- *  Also drives the first-to-N kill loop used by the rules sandbox
- */
+/** First-to-N kill loop for the rules sandbox. */
 UCLASS(abstract)
 class AWishCraftGameMode : public AGameModeBase
 {
@@ -17,7 +14,6 @@ class AWishCraftGameMode : public AGameModeBase
 
 public:
 	
-	/** Constructor */
 	AWishCraftGameMode();
 
 	/** Kills needed to win the match */

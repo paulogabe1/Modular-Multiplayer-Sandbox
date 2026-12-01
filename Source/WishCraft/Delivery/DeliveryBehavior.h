@@ -17,13 +17,12 @@ class UWorld;
 namespace RecipeShape
 {
 	/**
-	 * Fills OutTargets for Shape. Single takes DirectHit and nothing else. Orb takes every pawn within the
-	 * configured Orb Radius of Origin. Cone takes DirectHit plus every pawn within the configured Cone Range
-	 * of Origin and within the configured Cone Half Angle of Direction. Wall is not implemented yet and logs
-	 * a warning rather than pretending to hit something.
+	 * Fills OutTargets for Shape. Single takes DirectHit only; Orb every pawn within Orb Radius of Origin; Cone
+	 * DirectHit plus every pawn within Cone Range and Cone Half Angle; Wall is not implemented and logs a
+	 * warning rather than pretending to hit something.
 	 *
-	 * Every size used here comes from Project Settings > Game > WishCraft Recipes > Delivery: how far a shape
-	 * reaches is balance, and balance should not need a rebuild.
+	 * Every size comes from Project Settings > Game > WishCraft Recipes > Delivery: how far a shape reaches is
+	 * balance, and balance should not need a rebuild.
 	 *
 	 * Ignored is normally the caster, so a recipe cannot hit the pawn that cast it. A delivery that wants the
 	 * caster in the selection passes nullptr and adds the caster itself.
@@ -32,10 +31,8 @@ namespace RecipeShape
 		AActor* DirectHit, const AActor* Ignored, TArray<AActor*>& OutTargets);
 
 	/**
-	 * Whether GatherTargets has a case for Shape. Wall does not.
-	 *
-	 * A shape with no case hits nothing, so asking the switch is the only honest way to say which shapes a
-	 * recipe may name: a hand-kept list of implemented shapes is one more thing to forget to update.
+	 * Whether GatherTargets has a case for Shape. A shape with no case hits nothing, so asking the switch is the
+	 * only honest way to say which shapes a recipe may name: a hand-kept list is one more thing to forget.
 	 */
 	bool IsImplemented(EShape Shape);
 }
@@ -51,18 +48,17 @@ public:
 	static UDeliveryBehavior* MakeFor(EDelivery Delivery, UObject* Outer);
 
 	/**
-	 * Whether MakeFor can build this delivery: false for a delivery with no behaviour class yet.
-	 *
-	 * The wire vocabulary reads this rather than a list, so a delivery becomes nameable the moment its
-	 * behaviour exists and stays unreachable until then.
+	 * Whether MakeFor can build this delivery: false for a delivery with no behaviour class yet. The wire
+	 * vocabulary reads this rather than a list, so a delivery becomes nameable the moment its behaviour exists
+	 * and stays unreachable until then.
 	 */
 	static bool IsImplemented(EDelivery Delivery);
 
 	/**
 	 * Server only. Returns false when nothing could be delivered.
 	 *
-	 * Takes a bare recipe rather than an authored asset: the replicated ruleset carries FAbilityRecipe
-	 * values, so the delivery layer must not need anything the struct does not hold.
+	 * Takes a bare recipe because the replicated ruleset carries FAbilityRecipe values, so the delivery layer
+	 * must not need anything the struct does not hold.
 	 */
 	virtual bool Execute(AActor* Caster, const FAbilityRecipe& Recipe, const URulesetDataAsset* Rules);
 
@@ -91,14 +87,11 @@ public:
 	virtual EDelivery GetDelivery() const override { return EDelivery::Projectile; }
 
 	/**
-	 * Which way a shot leaves the caster, measured out to SpawnOrigin.
+	 * Which way a shot leaves the caster, out to SpawnOrigin: the controller's view when there is one,
+	 * otherwise the pawn's facing - and while the framing camera owns the view, the straight line to the other
+	 * player, since that camera ignores mouse look.
 	 *
-	 * The pawn's facing on its own, the controller's view when there is one, and - while the framing camera
-	 * owns the view - the straight line to the other player, because that camera ignores mouse look and a
-	 * view-relative shot would otherwise leave at whatever angle the caster happens to be standing at.
-	 *
-	 * Public because the cast effect aims by the same call: the muzzle flash and the actor that flies are
-	 * spawned by different objects, and two copies of this rule would drift apart.
+	 * Public because the cast effect aims by the same call; two copies of this rule would drift apart.
 	 */
 	static FRotator ResolveAimRotation(const AActor* Caster, const FVector& SpawnOrigin);
 };

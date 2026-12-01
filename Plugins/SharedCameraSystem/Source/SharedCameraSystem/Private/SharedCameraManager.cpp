@@ -10,7 +10,6 @@
 #include "Net/UnrealNetwork.h"
 #include "NavigationInvokerComponent.h"
 
-// Sets default values
 ASharedCameraManager::ASharedCameraManager()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -53,7 +52,6 @@ ASharedCameraManager::ASharedCameraManager()
 	AActor::SetReplicateMovement(true);
 }
 
-// Called when the game starts or when spawned
 void ASharedCameraManager::BeginPlay()
 {
 	Super::BeginPlay();
@@ -97,7 +95,6 @@ void ASharedCameraManager::PostEditChangeProperty(FPropertyChangedEvent& Propert
 #endif
 
 
-// Called every frame
 void ASharedCameraManager::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);

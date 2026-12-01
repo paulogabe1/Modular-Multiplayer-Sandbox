@@ -36,8 +36,8 @@ ARecipeProjectile::ARecipeProjectile()
 	CollisionComponent->OnComponentBeginOverlap.AddDynamic(this, &ARecipeProjectile::HandleOverlap);
 	SetRootComponent(CollisionComponent);
 
-	// The body, its material, its scale and the flight's light are all the delivery's cosmetic row. This
-	// actor owns the components; it does not own any opinion about what they look like.
+	// The body, its material, its scale and the flight's light are all the delivery's cosmetic row: this actor
+	// owns the components, not any opinion about what they look like.
 	MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	MeshComponent->SetupAttachment(CollisionComponent);
 	MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -125,8 +125,8 @@ void ARecipeProjectile::SetDelivery(EDelivery InDelivery, FName InForm)
 
 const UElementDefinition* ARecipeProjectile::ResolveElementRow(EElement InElement) const
 {
-	// The server holds the match ruleset the shot was cast under; a client has the project's settings, which
-	// is the same asset in a single-player match and the closest answer it can get in a session.
+	// The server holds the match ruleset the shot was cast under; a client has the project's settings, which is
+	// the closest answer it can get in a session.
 	if (Rules)
 	{
 		if (const UElementDefinition* Definition = Rules->FindElement(InElement))
@@ -147,8 +147,8 @@ void ARecipeProjectile::SetTrailColor(const FLinearColor& InColor)
 {
 	TrailColor = InColor;
 
-	// Only the fallback colour replicates; the element row is resolved locally by the call below, so the trail
-	// wears the same whole look the cast effect and the impact do.
+	// Only the fallback colour replicates; the element row is resolved locally below, so the trail wears the same
+	// whole look the cast effect and the impact do.
 	ApplyTrailElement();
 }
 
@@ -328,9 +328,8 @@ void ARecipeProjectile::MulticastExplode_Implementation()
 		UNiagaraComponent* Impact = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Cosmetics.ImpactEffect,
 			ImpactLocation, ImpactRotation, FVector(1.f), /*bAutoDestroy*/ true);
 
-		// One impact system serves every element, so the element's whole look is written onto the instance that
-		// was spawned: flat colours, materials and every gradient the element names. A system that declares none
-		// of them keeps the colours it was authored with.
+		// One impact system serves every element, so the element's whole look is written onto the spawned
+		// instance. A system that declares none of those keeps the colours it was authored with.
 		if (Impact)
 		{
 			const URecipeCosmeticsDataAsset* Source = URecipeSettings::GetCosmetics();

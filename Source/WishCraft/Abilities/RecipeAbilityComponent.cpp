@@ -26,8 +26,8 @@ void URecipeAbilityComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Last-resort seed. The loadout manager publishes the real match ruleset over the top of this as
-	// soon as the pawn is possessed, so this branch only survives when nothing published one.
+	// Last-resort seed: the loadout manager publishes the real match ruleset over this as soon as the pawn is
+	// possessed, so this branch only survives when nothing published one.
 	if (Recipes.Num() == 0)
 	{
 		const URecipeSettings* Settings = GetDefault<URecipeSettings>();
@@ -150,8 +150,8 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 		return false;
 	}
 
-	// Validated at the moment of use, not only where the recipe was authored: a loadout that arrived
-	// from a parsed sentence has to pass exactly the same gate as one authored by hand.
+	// Validated at the moment of use, not only where the recipe was authored: a loadout parsed from a sentence
+	// passes the same gate as one authored by hand.
 	FString Error;
 	if (!Rules->IsRecipeStructurallyValid(Recipe, Error))
 	{
@@ -169,17 +169,16 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 		return false;
 	}
 
-	// Cosmetic only, and after Execute on purpose: the server has already decided the outcome, so the
-	// effect can be wrong without a rule being wrong. One system per delivery, recoloured from element
-	// data, is what keeps 4 deliveries x 3 elements from becoming 12 authored systems.
+	// Cosmetic only, and after Execute on purpose: the outcome is already decided, so the effect can be wrong
+	// without a rule being wrong. One system per delivery, recoloured from element data, is what keeps
+	// 4 deliveries x 3 elements from becoming 12 authored systems.
 	if (const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics())
 	{
 		if (Cosmetics->FindEffect(Recipe.Delivery))
 		{
-			// A projectile leaves the hand; everything else happens on the body. Its effect is aimed by the
-			// same rule the shot is: under the framing camera that is the line to the other player, not the
-			// direction the caster happens to be facing, so a muzzle flash turned away from the target no
-			// longer contradicts the projectile the player watches fly.
+			// A projectile leaves the hand; everything else happens on the body. Its effect is aimed by the same
+			// rule the shot is, so under the framing camera a muzzle flash turned away from the target no longer
+			// contradicts the projectile the player watches fly.
 			const bool bProjectile = Recipe.Delivery == EDelivery::Projectile;
 			const FVector Origin = Owner->GetActorLocation();
 			const FRotator EffectRotation = bProjectile
@@ -189,9 +188,9 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 				? EffectRotation.Vector() * 60.f + FVector(0.f, 0.f, 40.f)
 				: FVector(0.f, 0.f, 90.f);
 
-			// The label's text is resolved here, on the side that holds the whole recipe: a machine handed
-			// only a delivery, a shape and an element cannot tell two abilities of the same shape apart. A
-			// recipe no phrase names - one authored by hand rather than typed - is named after what it is.
+			// The label's text is resolved here, on the side that holds the whole recipe: a machine handed only a
+			// delivery, a shape and an element cannot tell two abilities of the same shape apart. A recipe no
+			// phrase names is named after what it is.
 			FString AbilityName;
 			if (!Rules->FindPhrase(Recipe, AbilityName))
 			{
@@ -199,8 +198,8 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 					*RecipeText::Element(Recipe.Element), *RecipeText::Delivery(Recipe.Delivery));
 			}
 
-			// The element travels as an identity, not as a colour: every machine resolves the same ruleset
-			// row, so the flat colours and the gradients that follow all come from one place.
+			// The element travels as an identity, not a colour: every machine resolves the same ruleset row, so the
+			// flat colours and the gradients that follow come from one place.
 			MulticastPlayCastEffect(Recipe.Delivery, Recipe.Shape, Recipe.Element,
 				Origin + Offset, EffectRotation, AbilityName);
 		}
@@ -234,16 +233,14 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 			FVector(1.f), /*bAutoDestroy*/ true);
 		if (Spawned)
 		{
-			// The one line the whole design turns on: the system is shared, the look is the element's.
-			// One call paints the whole palette - flat colours, materials and every gradient - so a shared
-			// system follows the element rather than its authored defaults.
+			// The system is shared, the look is the element's: one call paints the whole palette, so a shared system
+			// follows the element rather than its authored defaults.
 			URecipeCosmeticsDataAsset::ApplyElementLook(Spawned, Definition, Cosmetics->FallbackColor);
 		}
 	}
 
-	// An Orb is a radius, and a radius nobody can see is a number in a data asset. The ring is drawn flat on
-	// the ground at the caster's feet and holds for less than a second, so it reads as a measurement of what
-	// just happened rather than as scenery.
+	// An Orb is a radius, and a radius nobody can see is a number in a data asset. The ring is drawn flat on the
+	// ground at the caster's feet for under a second, so it reads as a measurement rather than as scenery.
 	if (Shape == EShape::Orb && Cosmetics->ShapeRadiusEffect)
 	{
 		FVector Ground = Location;
@@ -264,17 +261,15 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 				: UElementDefinition::DefaultShapeRadiusParameter();
 			Ring->SetVariableFloat(RadiusParameter, URecipeSettings::Get().OrbRadius);
 
-			// The ring is drawn by a system that wears the same element palette as the shield, so it goes
-			// through the same call: flat colours, materials and every gradient the element names, rather
-			// than one tint of its own that half its emitters never read.
+			// The ring wears the same element palette as the shield, so it goes through the same call rather than
+			// one tint of its own that half its emitters never read.
 			URecipeCosmeticsDataAsset::ApplyElementLook(Ring, Definition, Cosmetics->FallbackColor);
 		}
 	}
 
 	// The ability's name, in the element's own colour, on whatever the cosmetics asset anchors it to. Resolved
-	// from the same element row the effect was painted from, so the label and the system cannot disagree about
-	// which element was cast; the anchor, its offset and the on/off switch all live on that asset. A caster
-	// anchor with no owner falls back to the effect rather than silently dropping the label.
+	// from the same element row the effect was painted from, so the two cannot disagree about which element was
+	// cast. A caster anchor with no owner falls back to the effect rather than dropping the label.
 	if (Cosmetics->bShowAbilityText && !AbilityName.IsEmpty())
 	{
 		// One name per player at a time. With three abilities all in flight the labels land within a second of

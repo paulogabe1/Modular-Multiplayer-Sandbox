@@ -1,10 +1,9 @@
-// A recipe in flight: the flight, the collision and the hit, plus what the impact resolves.
+// A recipe in flight: the flight, the collision, the hit, and what the impact resolves.
 //
-// Which delivery it is, is a replicated enum; each machine resolves that delivery's row from the cosmetics
-// asset and applies it locally. That is why nothing here names an effect, a sound, a material or a mesh: a
-// water shot and a fire shot are the same actor wearing two rows of authored data.
-//
-// Only the impact is gameplay: it resolves the recipe's shape and hands every target to the effect runner.
+// The delivery is a replicated enum; each machine resolves that delivery's row from the cosmetics asset and
+// applies it locally, which is why a water shot and a fire shot are the same actor wearing two rows of
+// authored data. Only the impact is gameplay: it resolves the recipe's shape and hands every target to the
+// effect runner.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -75,9 +74,8 @@ public:
 	void SetDelivery(EDelivery InDelivery, FName InForm = NAME_None);
 
 	/**
-	 * The colour the trail's colour parameter is driven with. Replicated because every machine spawns its
-	 * own trail component, and the element that cast this shot is the one thing a shared system cannot
-	 * work out for itself.
+	 * The colour the trail's colour parameter is driven with. Replicated because every machine spawns its own
+	 * trail component, and the element is the one thing a shared system cannot work out for itself.
 	 */
 	void SetTrailColor(const FLinearColor& InColor);
 
@@ -117,8 +115,8 @@ protected:
 	FName Form = NAME_None;
 
 	/**
-	 * The element that cast this shot. Replicated for the same reason the colour is: every machine spawns its own
-	 * trail component and has to resolve the same materials for it.
+	 * The element that cast this shot. Replicated for the same reason the colour is: every machine resolves the
+	 * same materials for its own trail.
 	 */
 	UPROPERTY(ReplicatedUsing = OnRep_Element)
 	EElement Element = EElement::None;

@@ -21,20 +21,16 @@ class SHAREDCAMERASYSTEM_API ASharedCameraManager : public APawn
 	GENERATED_BODY()
 
 public:
-	// Sets default values for this pawn's properties
 	ASharedCameraManager();
 
-	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	//SERVER
 	void SetPlayer(AActor* Player);
 
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerSetPlayer(AActor* Player);
 
 protected:
-	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
 	virtual void OnConstruction(const FTransform& Transform) override;

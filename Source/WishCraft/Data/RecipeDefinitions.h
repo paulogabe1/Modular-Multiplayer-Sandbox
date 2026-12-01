@@ -1,8 +1,6 @@
 // The ruleset's authored vocabulary: what an element is, what an effect is, and what a status is.
-//
-// All three are rows a URulesetDataAsset points at by name, so they live together: an element names a
-// status, an effect declares the argument ranges a recipe is clamped to, and a status carries effect
-// children. Nothing here decides anything - the ruleset reads these and the effect runner acts on them.
+// All three are rows a URulesetDataAsset points at by name. Nothing here decides anything - the ruleset
+// reads these and the effect runner acts on them.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -16,8 +14,8 @@ class UNiagaraSystem;
 class USoundBase;
 
 /**
- * One flat colour an element paints, paired with the Niagara user parameter that receives it. Same shape as
- * FElementMaterialParameter, so a colour and a material are authored the same way: name the parameter, supply the value.
+ * One flat colour an element paints, paired with the Niagara user parameter that receives it.
+ * Same shape as FElementMaterialParameter, so colours and materials are authored the same way.
  */
 USTRUCT(BlueprintType)
 struct FElementColorParameter
@@ -33,9 +31,8 @@ struct FElementColorParameter
 };
 
 /**
- * One material an element wears, paired with the Niagara user parameter that receives it. A renderer whose
- * material comes from a parameter is repainted per element, so the system carries one material per slot rather
- * than one material per element.
+ * One material an element wears, paired with the Niagara parameter that receives it. A renderer whose material
+ * comes from a parameter is repainted per element, so the system carries one material per slot, not per element.
  */
 USTRUCT(BlueprintType)
 struct FElementMaterialParameter
@@ -53,10 +50,9 @@ struct FElementMaterialParameter
 /**
  * One colour curve an element owns, paired with the Niagara parameter that samples it.
  *
- * The curve is the Niagara data interface itself, because that is what the parameter holds: Niagara addresses a
- * colour curve by interface, not by value. The property is Instanced, which is what makes the Details panel expand
- * the interface in place - its red, green, blue and alpha curves are edited on the row - instead of offering a
- * dropdown of subobjects the way a plain object reference does.
+ * The curve IS the Niagara data interface, because that is what the parameter holds. Instanced is what makes the
+ * Details panel expand the interface in place - RGBA curves edited on the row - instead of offering a subobject
+ * dropdown.
  */
 USTRUCT(BlueprintType)
 struct FElementColorCurve
@@ -68,19 +64,18 @@ struct FElementColorCurve
 	FName Parameter = NAME_None;
 
 	/**
-	 * An entry with no curve assigned means "this element does not touch the parameter", so the system keeps whatever
-	 * the effect was authored with rather than being repainted with element data.
+	 * No curve assigned means "this element does not touch the parameter", so the system keeps what the effect was
+	 * authored with.
 	 *
-	 * AllowEditInlineCustomization makes the details panel run Niagara's own class customization on the inlined
-	 * interface (DetailPropertyRow.cpp), so the row shows Epic's toolbar, Curves / Gradient switch and Advanced settings.
+	 * AllowEditInlineCustomization runs Niagara's own class customization on the inlined interface, so the row shows
+	 * Epic's toolbar, Curves/Gradient switch and Advanced settings.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Instanced, meta = (AllowEditInlineCustomization))
 	TObjectPtr<UNiagaraDataInterfaceColorCurve> Curve = nullptr;
 };
 
 /**
- * One element's data. A DataAsset is never replicated, so a TMap is safe here - do not copy this struct
- * into anything that travels over the wire.
+ * One element's data. Never replicated, so a TMap is safe here - do not copy this struct onto the wire.
  */
 UCLASS(BlueprintType)
 class UElementDefinition : public UPrimaryDataAsset
@@ -101,29 +96,23 @@ public:
 	float DamageMultiplier = 1.f;
 
 	/**
-	 * Every flat colour this element paints, one entry per button the shared systems expose: the shell colour
-	 * (User.ElementColor), the glyph band (User.GlyphColor), and any other flat parameter a system declares.
-	 *
-	 * An entry left at NAME_None paints nothing, which is how an element leaves part of a system authored.
+	 * Every flat colour this element paints, one entry per parameter a system declares: shell (User.ElementColor),
+	 * glyph band (User.GlyphColor), and so on. An entry left at NAME_None paints nothing.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
 	TArray<FElementColorParameter> Colors;
 
 	/**
-	 * Every material this element wears, one entry per material parameter a system declares: the trail
-	 * (User.TrailMaterial), the core particle (User.CoreMaterial), and anything else that takes one.
-	 *
-	 * Authored here rather than on the delivery because the systems that wear an element are shared: the same
-	 * trail system serves every element, and the material is the one thing it cannot work out for itself.
+	 * Every material this element wears, one entry per material parameter a system declares (User.TrailMaterial,
+	 * User.CoreMaterial). Authored here rather than on the delivery because the systems are shared: the same trail
+	 * serves every element, and the material is the one thing it cannot work out for itself.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
 	TArray<FElementMaterialParameter> Materials;
 
 	/**
-	 * The curves themselves, owned by this element asset.
-	 *
-	 * A gradient cannot travel as a colour, so a system that wants one per element reads it from a colour-curve
-	 * parameter, and this is where the curve that lands there is authored. CopyColorCurvesFromSystem seeds them.
+	 * The curves themselves, owned by this element. A gradient cannot travel as a colour, so a system that wants one
+	 * reads it from a colour-curve parameter. CopyColorCurvesFromSystem seeds them.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX", meta = (TitleProperty = "Parameter"))
 	TArray<FElementColorCurve> ColorCurves;
@@ -133,8 +122,8 @@ public:
 	TObjectPtr<UNiagaraSystem> CurveSourceSystem = nullptr;
 
 	/**
-	 * Parameter on the radius-ring system that receives a shape's radius in centimetres, authored bare - "radius" -
-	 * because QualifyParameterName() adds the User. namespace. It is the one name here that is not element-specific.
+	 * Parameter on the radius-ring system that receives a shape's radius in cm, authored bare because
+	 * QualifyParameterName() adds the User. namespace. The one name here that is not element-specific.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
 	FName ShapeRadiusParameter = TEXT("radius");
@@ -155,19 +144,14 @@ public:
 	FText DisplayName;
 
 	/**
-	 * A name as it is authored on a row, turned into the parameter Niagara addresses: "elementcolor" becomes
-	 * "User.elementcolor".
-	 *
-	 * Names are authored bare because every system declares the same ones, so the namespace is added in one place
-	 * and no row can be written half-qualified. None stays None: an entry with no name paints nothing.
+	 * A name as authored on a row, turned into the parameter Niagara addresses: "elementcolor" becomes
+	 * "User.elementcolor". Authored bare so no row can be written half-qualified; None stays None.
 	 */
 	static FName QualifyParameterName(FName AuthoredName);
 
 	/**
-	 * The name every element's signature colour is written to, qualified already.
-	 *
-	 * It is the one name that is not element-specific, so it is also the name used when a recipe names an element
-	 * the ruleset has no row for: the fallback colour still lands somewhere visible.
+	 * The name every element's signature colour is written to, already qualified. The one name that is not
+	 * element-specific, so it is also the fallback when a recipe names an element the ruleset has no row for.
 	 */
 	static FName DefaultColorParameter();
 
@@ -175,36 +159,30 @@ public:
 	static FName DefaultShapeRadiusParameter();
 
 	/**
-	 * The entry named DefaultColorParameter() is this element's signature colour - the one gameplay also uses for
-	 * the effect context, the projectile tint and the shield tint - so an element should always carry it.
-	 *
-	 * Null when this element authors no such entry, which is what leaves a system on its own authored colour.
+	 * The entry named DefaultColorParameter(): the element's signature colour, also used by gameplay for the effect
+	 * context, projectile tint and shield tint. Null when the element authors no such entry.
 	 */
 	const FElementColorParameter* FindSignatureColor() const;
 
 	/**
-	 * Reads every other element asset and adds the entries this one is missing - colours, colour curves and
-	 * materials - taking the value from the first element that carries each one.
-	 *
-	 * The vocabulary an element carries is the union of what the project already uses, so this reads the other
-	 * rows rather than a central list: a system that starts exposing a new parameter only has to be authored once.
+	 * Reads every other element asset and adds the entries this one is missing - colours, curves, materials -
+	 * taking each value from the first element that carries it. A parameter a system starts exposing then only has
+	 * to be authored once.
 	 */
 	UFUNCTION(CallInEditor, Category = "Element")
 	void SyncMissingEntriesFromOtherElements();
 
 	/**
-	 * Fills this element's curves out of CurveSourceSystem, so the element starts from the values the VFX already
-	 * uses instead of from an empty gradient. An entry that already has a curve is left alone.
+	 * Fills this element's curves out of CurveSourceSystem, so it starts from the values the VFX uses rather than an
+	 * empty gradient. An entry that already has a curve is left alone.
 	 */
 	UFUNCTION(CallInEditor, Category = "Element")
 	void CopyColorCurvesFromSystem();
 };
 
 /**
- * One effect type's data.
- *
- * Tags are the whole point: an ability's tags are the union of the tags of its effects, so nothing is
- * tagged by hand per ability. This asset is what replaces the role axis the first draft of the plan had.
+ * One effect type's data. Tags are the whole point: an ability's tags are the union of its effects' tags, so
+ * nothing is tagged by hand per ability. This asset replaces the role axis the first plan draft had.
  */
 UCLASS(BlueprintType)
 class UEffectDefinition : public UPrimaryDataAsset
@@ -221,8 +199,8 @@ public:
 	TArray<EEffectTag> Tags;
 
 	/**
-	 * Valid argument ranges. A range left at Min == Max == Default == 0 means this effect has no such
-	 * argument, and ClampValue then forces that field to zero.
+	 * Valid argument ranges. A range left at Min == Max == Default == 0 means the effect has no such argument,
+	 * and ClampValue then forces that field to zero.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
 	FAbilityParamRange AmountRange;
@@ -253,12 +231,10 @@ struct FStatusChildEffect
 /**
  * A status is a data template, not an enum value: it carries a duration, a tick interval and children.
  *
- * Two rules the type enforces rather than documents:
- * - No status inside a status. That is what removes depth limits and cycle checks, and it is why tag
- *   derivation only ever looks one level deep.
- * - Revert is a property of the effect, not of the child row. A SpeedChange child applied OnApply leaves
- *   a stat modifier carrying this status's source id, removed when the status ends. There is
- *   deliberately no bRevertOnExpire field.
+ * No status inside a status: that removes depth limits and cycle checks, and is why tag derivation only looks
+ * one level deep. Revert is a property of the effect, not of the child row - a SpeedChange child applied OnApply
+ * leaves a stat modifier carrying this status's source id, removed when the status ends. There is deliberately
+ * no bRevertOnExpire field.
  */
 UCLASS(BlueprintType)
 class UStatusTemplate : public UPrimaryDataAsset

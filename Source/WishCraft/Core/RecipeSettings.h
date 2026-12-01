@@ -1,9 +1,8 @@
-// The only place an asset path lives. Nothing in .cpp names the ruleset, the cosmetics asset, the token
-// table or any cosmetic effect, so a rename cannot silently break one the way AbilityProjectile's impact
-// system literal already had once.
+// The only place an asset path lives: nothing in .cpp names the ruleset, the cosmetics asset, the token table
+// or any cosmetic effect, so a rename cannot silently break one.
 //
-// Delivery and shape tuning lives here for the same reason: a cone that reaches further is a balance
-// change, and balance should not need a rebuild.
+// Delivery and shape tuning lives here for the same reason: a cone that reaches further is a balance change,
+// and balance should not need a rebuild.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -29,18 +28,15 @@ public:
 		meta = (AllowedClasses = "/Script/WishCraft.RulesetDataAsset"))
 	TSoftObjectPtr<URulesetDataAsset> DefaultRuleset;
 
-	/**
-	 * Seeds the match loadout when no rules have been published yet, so a fresh match is castable
-	 * without any player typing anything. Set to DA_Recipe_Fireball.
-	 */
+	/** Seeds the match loadout when no rules have been published yet, so a fresh match is castable without
+	 * anyone typing anything. Set to DA_Recipe_Fireball. */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Recipes",
 		meta = (AllowedClasses = "/Script/WishCraft.AbilityRecipeDataAsset"))
 	TSoftObjectPtr<UAbilityRecipeDataAsset> DefaultRecipe;
 
 	/**
-	 * Projectile spawned by an EDelivery::Projectile recipe. Empty falls back to ARecipeProjectile.
-	 * These two live here rather than on each recipe because a recipe's identity is its tuple plus its
-	 * effect list: how fast its projectile flies is a delivery setting, not part of what the ability is.
+	 * Projectile spawned by an EDelivery::Projectile recipe. Empty falls back to ARecipeProjectile. A delivery
+	 * setting rather than part of a recipe: how fast it flies is not part of what the ability is.
 	 */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Recipes",
 		meta = (AllowedClasses = "/Script/WishCraft.RecipeProjectile"))
@@ -51,18 +47,16 @@ public:
 	float ProjectileSpeed = 2500.f;
 
 	/**
-	 * What each delivery looks like. A separate asset from the ruleset because the ruleset answers "may I do
-	 * this?" and this answers "what does it look like?": a cosmetic change must never be able to alter
-	 * what a recipe is allowed to do.
+	 * What each delivery looks like. A separate asset from the ruleset because a cosmetic change must never be
+	 * able to alter what a recipe is allowed to do.
 	 */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Cosmetics",
 		meta = (AllowedClasses = "/Script/WishCraft.RecipeCosmeticsDataAsset"))
 	TSoftObjectPtr<URecipeCosmeticsDataAsset> Cosmetics;
 
 	/**
-	 * The system that shows runtime-generated text: one billboard sprite whose material carries the string as a
-	 * texture. Niagara has no text renderer, so text typed while the game runs has to arrive as a texture, which
-	 * is what this pairing of system and material exists for.
+	 * The system that shows runtime-generated text: one billboard whose material carries the string as a
+	 * texture. Niagara has no text renderer, hence this pairing of system and material.
 	 */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Text",
 		meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
@@ -74,18 +68,17 @@ public:
 	TSoftObjectPtr<UFont> TextFont;
 
 	/**
-	 * Base material for the per-spawn text instance. Its TextTexture parameter receives the painted string,
-	 * and the instance reaches the sprite through the system's User.TextMaterial parameter.
+	 * Base material for the per-spawn text instance: its TextTexture parameter receives the painted string, and
+	 * the instance reaches the sprite through the system's User.TextMaterial parameter.
 	 */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Text",
 		meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
 	TSoftObjectPtr<UMaterialInterface> TextMaterial;
 
 	/**
-	 * The local composition service's endpoint: the model that turns a typed sentence into a recipe when
-	 * the phrase book has no row that names it. A loopback URL rather than an asset path, but it lives here
-	 * for the same reason everything else does - the model runs outside the project, so where it answers is
-	 * project data, and moving it must not need a rebuild.
+	 * The local composition service's endpoint: the model that turns a typed sentence into a recipe when the
+	 * phrase book has no row that names it. Here rather than an asset because the model runs outside the
+	 * project, so moving it must not need a rebuild.
 	 */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Intent")
 	FString RecipeServiceURL = TEXT("http://127.0.0.1:8077/rules_recipe");
@@ -111,9 +104,8 @@ public:
 	float AimHeightFraction = 0.6f;
 
 	/**
-	 * The retired token-vocabulary table. Nothing in the cast path reads it now, but the character still
-	 * plays a token's configured VFX and audio when one is asked for, so its path lives here rather than in
-	 * code where a rename would break it silently.
+	 * The retired token-vocabulary table. Nothing in the cast path reads it now, but the character still plays
+	 * a token's configured VFX and audio, so its path lives here rather than in code.
 	 */
 	/** The settings CDO. Never null once the module is loaded. */
 	static const URecipeSettings& Get();

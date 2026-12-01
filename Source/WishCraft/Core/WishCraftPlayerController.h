@@ -17,10 +17,7 @@ class USoundBase;
 /** Fired once a submitted rule has been resolved, successfully or not. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnRuleResolution, bool, bApplied, const FString&, Message);
 
-/**
- *  Basic PlayerController class for a third person game
- *  Manages input mappings and owns the replicated ability loadout
- */
+/** Manages input mappings and owns the replicated ability loadout. */
 UCLASS(abstract, HideCategories = "Collision Rendering Transformation")
 class AWishCraftPlayerController : public APlayerController
 {
@@ -61,9 +58,8 @@ public:
 	bool bRuleRequestPending = false;
 
 	/**
-	 * This player's preferred camera. Held on the controller, not the pawn, so a respawn does not reset
-	 * it. Deliberately NOT replicated: each player picks their own view, and two players may disagree.
-	 * Defaults to the shared framing camera.
+	 * This player's preferred camera. Held on the controller so a respawn does not reset it, and deliberately
+	 * NOT replicated: each player picks their own view. Defaults to the shared framing camera.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Camera")
 	bool bPrefersSharedCamera = true;
@@ -81,8 +77,8 @@ public:
 	void RuleUI();
 
 	/**
-	 * Console: TextVFX "hello world" - shows the typed string as a floating billboard sprite ahead of the
-	 * pawn. Local only: it is a look, not game state, so nothing is sent to the other machine.
+	 * Console: TextVFX "hello world" - the typed string as a billboard ahead of the pawn. Local only: a look,
+	 * not game state, so nothing is sent to the other machine.
 	 */
 	UFUNCTION(Exec)
 	void TextVFX(const FString& Text);
@@ -90,9 +86,8 @@ public:
 	/**
 	 * Console: RecipeAccept - the last composed answer was right.
 	 *
-	 * A verdict appends one line to Saved/RecipeFeedback/feedback.jsonl, which is the only way a human label
-	 * enters this project. The game records what happened and nothing else: the trainer reads the file, so a
-	 * verdict cannot change a cast and a wrong label cannot become a wrong ability.
+	 * A verdict appends one line to Saved/RecipeFeedback/feedback.jsonl, the only way a human label enters
+	 * this project. The game records and nothing else, so a verdict cannot change a cast.
 	 */
 	UFUNCTION(Exec)
 	void RecipeAccept();
@@ -108,9 +103,8 @@ public:
 	/**
 	 * The rule panel's verdict buttons, so a verdict can be given without the console.
 	 *
-	 * Each returns true only when a line really reached Saved/RecipeFeedback/feedback.jsonl, so the panel can
-	 * tell the player the truth: a verdict pressed before anything has been composed is refused rather than
-	 * silently accepted.
+	 * Each returns true only when a line really reached feedback.jsonl, so a verdict pressed before anything
+	 * was composed is refused rather than silently accepted.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Rules")
 	bool RecordVerdictCorrect();
@@ -155,11 +149,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input|Input Mappings")
 	TArray<TObjectPtr<UInputMappingContext>> MobileExcludedMappingContexts;
 
-	/** Mobile controls widget to spawn */
 	UPROPERTY(EditAnywhere, Category = "Input|Touch Controls")
 	TSubclassOf<UUserWidget> MobileControlsWidgetClass;
 
-	/** Pointer to the mobile controls widget */
 	UPROPERTY()
 	TObjectPtr<UUserWidget> MobileControlsWidget;
 
@@ -182,10 +174,9 @@ private:
 	void OnRecipeResponse(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnectedSuccessfully);
 
 	/**
-	 * Appends one line to Saved/RecipeFeedback/feedback.jsonl. Verdict is "accept", "wrong" or "meant";
+	 * Appends one line to Saved/RecipeFeedback/feedback.jsonl. Verdict is "accept", "wrong" or "meant", and
 	 * Intended is the recipe the human said it should have been, or null when they only marked it wrong.
-	 * Returns false when nothing was written, either because no answer has been composed yet or because
-	 * the file could not be opened for append.
+	 * Returns false when nothing was written: no answer composed yet, or the file could not be opened.
 	 */
 	bool RecordRecipeFeedback(const TCHAR* Verdict, const FAbilityRecipe* Intended);
 
@@ -202,8 +193,8 @@ private:
 	bool bHasLastComposed = false;
 
 	/**
-	 * Where the composition service answers. A loopback URL rather than an asset path, but it is project
-	 * data for the same reason the asset paths are: the model runs outside the project.
+	 * Where the composition service answers. A URL rather than an asset path, but project data all the same:
+	 * the model runs outside the project.
 	 */
 	UPROPERTY(EditDefaultsOnly, Category = "Rules")
 	FString IntentServiceURL = TEXT("http://127.0.0.1:8077/rules");

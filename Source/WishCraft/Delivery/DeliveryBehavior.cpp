@@ -244,9 +244,8 @@ FRotator UProjectileDelivery::ResolveAimRotation(const AActor* Caster, const FVe
 		AimRotation = ViewRotation;
 	}
 
-	// The framing camera is aimed at the midpoint of both players and mouse look is ignored while it
-	// owns the view, so a view-relative shot flies straight between them. Lock onto the other player
-	// instead - the same rule the token-era fireball already applies.
+	// The framing camera is aimed at the midpoint of both players and mouse look is ignored while it owns the
+	// view, so a view-relative shot flies straight between them. Lock onto the other player instead.
 	if (GetSharedCameraForDelivery(CasterPawn))
 	{
 		if (const APawn* Target = FindOtherPawnForDelivery(CasterPawn))
@@ -277,8 +276,8 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 	// neither should need a rebuild.
 	const URecipeSettings& Settings = URecipeSettings::Get();
 
-	// Spawned from the character, not the camera: while the shared framing camera owns the view its eye
-	// point sits in mid-air between the two players, so the shot would start from there.
+	// Spawned from the character, not the camera: while the framing camera owns the view its eye point sits in
+	// mid-air between the two players.
 	FVector SpawnOrigin = Caster->GetActorLocation();
 	SpawnOrigin.Z += Caster->GetSimpleCollisionHalfHeight() * Settings.AimHeightFraction;
 

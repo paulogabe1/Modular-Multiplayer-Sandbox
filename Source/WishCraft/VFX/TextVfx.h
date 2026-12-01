@@ -1,8 +1,8 @@
 // Runtime-generated text drawn into a texture and shown as a Niagara billboard.
 //
-// Niagara has no text renderer, so a string typed while the game runs has to reach the GPU as a texture.
-// PaintText produces that texture and SpawnText puts it on a sprite; the pieces it paints with are project
-// data (Project Settings > Game > WishCraft Recipes), never paths written here.
+// Niagara has no text renderer, so a string typed while the game runs reaches the GPU as a texture. PaintText
+// makes that texture and SpawnText puts it on a sprite; the pieces it paints with are project settings
+// (Project Settings > Game > WishCraft Recipes), never paths written here.
 #pragma once
 
 #include "CoreMinimal.h"

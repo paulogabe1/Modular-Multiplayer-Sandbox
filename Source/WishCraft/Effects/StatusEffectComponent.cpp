@@ -36,8 +36,7 @@ void UStatusEffectComponent::ApplyStatus(const UStatusTemplate& Template, AActor
 
 	if (Existing)
 	{
-		// Stacking rule for the prototype: reapplying refreshes the duration and does not re-fire OnApply.
-		// Re-firing would be harmless (a modifier replaces by id) but a refreshed Burn re-dealing its
+		// Reapplying refreshes the duration and does not re-fire OnApply: a refreshed Burn re-dealing its
 		// apply-time effects would read as a second hit in the log.
 		Existing->Remaining = Template.Duration;
 		Existing->Source = Source;

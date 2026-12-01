@@ -143,8 +143,8 @@ namespace
 	}
 
 	/**
-	 * The ruleset the authored asset is supposed to hold, built in code. Keeping the model's tests
-	 * independent of asset authoring is what makes a failing test mean the model is wrong.
+	 * The ruleset the authored asset is supposed to hold, built in code, so a failing test means the model is
+	 * wrong rather than the asset.
 	 */
 	URulesetDataAsset* BuildTestRuleset()
 	{
@@ -465,8 +465,8 @@ bool FWishCraftRecipeDefaultLoadoutTest::RunTest(const FString& Parameters)
 		AddError(FString::Printf(TEXT("Default loadout: %s"), *Error));
 	}
 
-	// An authored value outside its range would change the moment anything clamped it, so the seeded
-	// recipe has to already be what the clamp would produce.
+	// An authored value outside its range would change the moment anything clamped it, so the seeded recipe has
+	// to be what the clamp would produce.
 	for (const FAbilityRecipe& Recipe : Rules->DefaultLoadout)
 	{
 		FAbilityRecipe Clamped = Recipe;

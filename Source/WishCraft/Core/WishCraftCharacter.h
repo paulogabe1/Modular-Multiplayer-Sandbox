@@ -26,20 +26,15 @@ class UCameraShakeBase;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
 
-/**
- *  A simple player-controllable third person character
- *  Implements a controllable orbiting camera
- */
+/** Player-controllable third person character: recipe ability, statuses, health, camera, input. */
 UCLASS(abstract)
 class AWishCraftCharacter : public ACharacter
 {
 	GENERATED_BODY()
 
-	/** Camera boom positioning the camera behind the character */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	USpringArmComponent* CameraBoom;
 
-	/** Follow camera */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	UCameraComponent* FollowCamera;
 
@@ -57,31 +52,24 @@ class AWishCraftCharacter : public ACharacter
 	
 protected:
 
-	/** Jump Input Action */
 	UPROPERTY(EditAnywhere, Category="Input")
 	UInputAction* JumpAction;
 
-	/** Move Input Action */
 	UPROPERTY(EditAnywhere, Category="Input")
 	UInputAction* MoveAction;
 
-	/** Look Input Action */
 	UPROPERTY(EditAnywhere, Category="Input")
 	UInputAction* LookAction;
 
-	/** Mouse Look Input Action */
 	UPROPERTY(EditAnywhere, Category="Input")
 	UInputAction* MouseLookAction;
 
-	/** Offense slot ability input */
 	UPROPERTY(EditAnywhere, Category="Input|Abilities")
 	UInputAction* AbilityOffenseAction;
 
-	/** Defense slot ability input */
 	UPROPERTY(EditAnywhere, Category="Input|Abilities")
 	UInputAction* AbilityDefenseAction;
 
-	/** Mobility slot ability input */
 	UPROPERTY(EditAnywhere, Category="Input|Abilities")
 	UInputAction* AbilityMobilityAction;
 
@@ -95,7 +83,6 @@ protected:
 
 public:
 
-	/** Constructor */
 	AWishCraftCharacter();	
 
 	/** Health accessor, used by damage and match flow */
@@ -107,10 +94,9 @@ public:
 	UAbilityLoadoutManager* GetLoadoutManager() const;
 
 	/**
-	 * Swaps the viewed camera between the ASharedCameraManager placed in the level and this character's
-	 * own follow camera. This is a per-machine preference: each player picks their own view, so it stays
-	 * local and never replicates. Defaults to the shared camera. Also an Exec, so a capture pass can
-	 * switch views from the console.
+	 * Swaps the view between the ASharedCameraManager in the level and this character's own follow camera.
+	 * A per-machine preference, so it stays local and never replicates. Defaults to the shared camera; also
+	 * an Exec, so a capture pass can switch views from the console.
 	 */
 	UFUNCTION(BlueprintCallable, Exec, Category="Camera")
 	void ToggleSharedCamera();
@@ -133,9 +119,8 @@ public:
 	void BP_OnAbilityEffect(FName Token, bool bStarting);
 
 	/**
-	 * Damage feedback. Bound to the health component's OnHealthChanged, which fires on the server from
-	 * ApplyDamage and on every client from OnRep_Health - so the reaction is local to each machine and
-	 * needs no extra replication of its own.
+	 * Bound to the health component's OnHealthChanged, which fires on the server from ApplyDamage and on
+	 * every client from OnRep_Health, so the reaction needs no extra replication.
 	 */
 	UFUNCTION()
 	void HandleHealthChanged(float NewHealth, float MaxHealth);
@@ -177,8 +162,8 @@ protected:
 	float HitShakeScale = 0.6f;
 
 	/**
-	 * The absorb aura, created on demand and retired when the last pool drains. Held here rather than
-	 * spawned per cast because a shield outlives the cast and has to survive its own effect ending.
+	 * The absorb aura, created on demand and retired when the last pool drains. Held here rather than spawned
+	 * per cast because a shield outlives the cast.
 	 */
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraComponent> ShieldAura;
@@ -186,10 +171,7 @@ protected:
 	/** Tint currently pushed to ShieldAura, so an unchanged colour is not written every Tick. */
 	FLinearColor LastShieldTint = FLinearColor(0.f, 0.f, 0.f, 0.f);
 
-	/**
-	 * Element ShieldAura was last painted with, so a recast with another element repaints the whole look and a
-	 * Tick that changes nothing does not. Local per machine: it caches what this view has already written.
-	 */
+	/** Element ShieldAura was last painted with, so a recast repaints and an idle Tick does not. */
 	EElement LastShieldElement = EElement::None;
 
 	/**
@@ -202,18 +184,15 @@ protected:
 	void UpdateShieldAura();
 
 	/**
-	 * The cosmetics row's shield offset, re-based onto this character's lowest point.
-	 *
-	 * The root is the capsule, whose origin is the middle of the body, so an offset taken straight from the
-	 * row would hang the shell half a capsule too high. Dropping it by the collision half height puts zero
-	 * exactly on the ground the pawn stands on, which is where a system authored with no offset of its own
-	 * expects to be placed.
+	 * The cosmetics row's shield offset, re-based onto this character's lowest point: the root is the capsule
+	 * and its origin is the middle of the body, so dropping it by the collision half height puts zero exactly
+	 * on the ground the pawn stands on.
 	 */
 	FVector ShieldFeetOffset(const FVector& CosmeticsOffset) const;
 
 	/**
-	 * Runs the shield-aura check. The pools are replicated but fire no notification when they drain, and
-	 * a shield that ends by being used up is exactly the case nothing broadcasts, so it is polled.
+	 * Runs the shield-aura check. The pools are replicated but fire no notification when they drain, and a
+	 * shield that ends by being used up is exactly the case nothing broadcasts, so it is polled.
 	 */
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -221,9 +200,9 @@ protected:
 	virtual void BeginPlay() override;
 
 	/**
-	 * Possession lands after a pawn's BeginPlay on the server, and through a replicated property on a
-	 * client, so this is the first moment either machine can point its own controller at the right
-	 * view target. Fires again on unpossess, when there is no controller - the handler tolerates that.
+	 * Possession lands after BeginPlay on the server and through a replicated property on a client, so this is
+	 * the first moment either machine can point its controller at the right view target. Also fires on
+	 * unpossess, when there is no controller - the handler tolerates that.
 	 */
 	virtual void NotifyControllerChanged() override;
 
@@ -246,15 +225,12 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Invisible, BlueprintReadOnly, Category="Ability")
 	bool bInvisible = false;
 
-	/** Initialize input action bindings */
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 protected:
 
-	/** Called for movement input */
 	void Move(const FInputActionValue& Value);
 
-	/** Called for looking input */
 	void Look(const FInputActionValue& Value);
 
 	/** Ability slot handlers */
@@ -269,9 +245,8 @@ protected:
 	void CastRecipeAbility();
 
 	/**
-	 * Asks the server to cast the recipe in Slot. Slots are positional, so the first ability key casts
-	 * slot 0. The Offense/Defense/Mobility names on the input actions are what those keys used to mean;
-	 * they are kept only so the existing InputAction assets do not have to be renamed.
+	 * Asks the server to cast the recipe in Slot. Slots are positional, so the first ability key casts slot 0;
+	 * the Offense/Defense/Mobility names on the input actions are legacy, kept so the assets need no rename.
 	 */
 	void ActivateSlot(int32 Slot);
 
@@ -281,27 +256,21 @@ protected:
 
 public:
 
-	/** Handles move inputs from either controls or UI interfaces */
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoMove(float Right, float Forward);
 
-	/** Handles look inputs from either controls or UI interfaces */
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoLook(float Yaw, float Pitch);
 
-	/** Handles jump pressed inputs from either controls or UI interfaces */
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoJumpStart();
 
-	/** Handles jump pressed inputs from either controls or UI interfaces */
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoJumpEnd();
 
 public:
 
-	/** Returns CameraBoom subobject **/
 	FORCEINLINE class USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
 
-	/** Returns FollowCamera subobject **/
 	FORCEINLINE class UCameraComponent* GetFollowCamera() const { return FollowCamera; }
 };

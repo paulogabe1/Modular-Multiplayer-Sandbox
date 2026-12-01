@@ -1,8 +1,8 @@
 ﻿// The state a recipe's effects leave on a pawn: statuses, shields, stat modifiers and visibility.
 //
-// Deliberately pure state plus timers. It applies nothing itself except the children of its own
-// statuses, which are guaranteed to be non-Status because a status inside a status is banned. That keeps
-// this component testable without a world and keeps the effect logic in one place, URecipeEffectRunner.
+// Deliberately pure state plus timers: it applies nothing except the children of its own statuses, which are
+// guaranteed non-Status because a status inside a status is banned. That keeps it testable without a world
+// and the effect logic in one place, URecipeEffectRunner.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -94,9 +94,8 @@ struct FStatModifier
 /**
  * Everything a recipe leaves behind on a pawn.
  *
- * Absorb, visibility and stat modifiers live here alongside statuses because all four share one property:
- * they persist over time and have to be undone. Instant effects (Damage, Impulse) never persist and are
- * handled entirely by URecipeEffectRunner.
+ * Absorb, visibility and modifiers live here alongside statuses because all four persist over time and have
+ * to be undone. Instant effects (Damage, Impulse) never persist and are handled by URecipeEffectRunner.
  */
 UCLASS(ClassGroup = (Abilities), meta = (BlueprintSpawnableComponent))
 class UStatusEffectComponent : public UActorComponent

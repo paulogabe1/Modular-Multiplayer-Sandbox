@@ -12,9 +12,9 @@ UAbilityLoadoutManager::UAbilityLoadoutManager()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 
-	// The component has no replicated properties of its own any more: the ruleset lives on the
-	// GameState and the loadout is a local mirror. It still has to replicate so its server RPC, which
-	// carries a proposed ruleset up from the host's own client, has a channel to arrive on.
+	// No replicated properties of its own any more: the ruleset lives on the GameState and the loadout is a
+	// local mirror. It still replicates so its server RPC, which carries a proposed ruleset up from the host's
+	// own client, has a channel to arrive on.
 	SetIsReplicatedByDefault(true);
 }
 
@@ -68,9 +68,8 @@ void UAbilityLoadoutManager::PullRulesetFromGameState()
 		return;
 	}
 
-	// A plain Cast rather than the GetGameState<T>() template: the template quietly returns null
-	// when the level's GameStateClass is not this type, which is exactly the failure we want to see
-	// in the log instead of silently swallowing.
+	// A plain Cast rather than GetGameState<T>(), which returns null when the level's GameStateClass is not this
+	// type: that failure belongs in the log instead of being swallowed.
 	const AWishCraftGameState* GameState = Cast<AWishCraftGameState>(World->GetGameState());
 	if (!GameState)
 	{
@@ -159,9 +158,8 @@ bool UAbilityLoadoutManager::ServerSetLoadout(const TArray<FAbilityRecipe>& Reci
 
 	LastError.Empty();
 
-	// Publish to the replicated GameState instead of writing the result here. The GameState is the
-	// one thing every machine can see, so this is what makes the rules match-wide, and it calls back
-	// into ApplyRuleset on every manager, this one included.
+	// Publish to the replicated GameState instead of writing the result here: that is what makes the rules
+	// match-wide, and it calls back into ApplyRuleset on every manager, this one included.
 	if (AWishCraftGameState* GameState = GetWorld() ? Cast<AWishCraftGameState>(GetWorld()->GetGameState()) : nullptr)
 	{
 		GameState->ServerSetRuleset(Clamped);

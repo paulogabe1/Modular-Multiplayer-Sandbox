@@ -1,8 +1,8 @@
 // The one place an FEffectSpec becomes something that happens to a target.
 //
-// Two rules hold here. Effects run on the server only, and a Status is the only effect that may add a
-// status - a status's own children are applied with bAllowStatus false, which is how "no status inside a
-// status" is enforced by construction rather than by a check that could be forgotten.
+// Two rules hold here: effects run on the server only, and a Status is the only effect that may add a status -
+// a status's own children are applied with bAllowStatus false, so "no status inside a status" is enforced by
+// construction rather than by a check that could be forgotten.
 #pragma once
 
 #include "CoreMinimal.h"
