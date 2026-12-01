@@ -23,6 +23,7 @@ class UAudioComponent;
 class USoundBase;
 class UNiagaraSystem;
 class UCameraShakeBase;
+class UAnimSequence;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
 
@@ -130,9 +131,12 @@ protected:
 	/** Plays the spawn-in effect on every machine that can see this character. */
 	void PlaySpawnFeedback();
 
-	/** Replicates the death dissolve so the other player sees it, not only the server. */
+	/**
+	 * Replicates the death dissolve and the fall, so the other player sees them too, not only the server.
+	 * The animation index travels as a parameter so both machines play the same one.
+	 */
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastDeathFeedback();
+	void MulticastDeathFeedback(int32 DeathAnimIndex);
 
 	/** One-shot impact reaction, played on every machine that can see this character. */
 	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
@@ -146,6 +150,25 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
 	TObjectPtr<USoundBase> DeathSound;
+
+	/**
+	 * One is picked at random when this character dies and played on every machine. Single-node playback,
+	 * so it lands whether or not the AnimBP carries a slot for it.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	TArray<TObjectPtr<UAnimSequence>> DeathAnimations;
+
+	/**
+	 * How long before the end of the death clip the body goes limp. The respawn timer outlasts the
+	 * animation, so without this the corpse holds its last frame until the pawn is replaced.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DeathRagdollLeadTime = 0.25f;
+
+	/** Hands the corpse to physics on every machine that played the clip. */
+	void EnterDeathRagdoll();
+
+	FTimerHandle DeathRagdollTimer;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
 	TObjectPtr<UNiagaraSystem> SpawnEffect;

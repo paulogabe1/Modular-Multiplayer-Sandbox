@@ -35,10 +35,10 @@ DEFINE_LOG_CATEGORY(LogSandbox);
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
 #include "Camera/CameraShakeBase.h"
-#include "UObject/ConstructorHelpers.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "SharedCameraManager.h"
+#include "Animation/AnimSequence.h"
 
 AWishCraftCharacter::AWishCraftCharacter()
 {
@@ -74,8 +74,7 @@ AWishCraftCharacter::AWishCraftCharacter()
 	StatusEffects = CreateDefaultSubobject<UStatusEffectComponent>(TEXT("StatusEffects"));
 	RecipeAbility = CreateDefaultSubobject<URecipeAbilityComponent>(TEXT("RecipeAbility"));
 
-	// Hit, death and spawn feedback plus the impact shake are set on the character Blueprint.
-
+	// Hit, death, spawn and impact feedback are all authored on the character Blueprint, this one included.
 }
 
 void AWishCraftCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -330,7 +329,19 @@ void AWishCraftCharacter::HandleDeath(AActor* Killer)
 		return;
 	}
 
-	MulticastDeathFeedback();
+	// The corpse stays possessed and driven until the respawn timer replaces it, so stop it walking away.
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+
+	// Chosen here so every machine plays the same fall.
+	const int32 DeathAnimIndex = DeathAnimations.Num() > 0
+		? FMath::RandRange(0, DeathAnimations.Num() - 1)
+		: INDEX_NONE;
+
+	MulticastDeathFeedback(DeathAnimIndex);
 
 	if (AWishCraftGameMode* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AWishCraftGameMode>() : nullptr)
 	{
@@ -598,10 +609,23 @@ void AWishCraftCharacter::PlaySpawnFeedback()
 	}
 }
 
-void AWishCraftCharacter::MulticastDeathFeedback_Implementation()
+void AWishCraftCharacter::MulticastDeathFeedback_Implementation(int32 DeathAnimIndex)
 {
 	if (USkeletalMeshComponent* AvatarMesh = GetMesh())
 	{
+		if (DeathAnimations.IsValidIndex(DeathAnimIndex) && DeathAnimations[DeathAnimIndex])
+		{
+			UAnimSequence* DeathAnim = DeathAnimations[DeathAnimIndex];
+
+			// Single node rather than a montage: the AnimBP has no death state, and this takes the pose over.
+			AvatarMesh->PlayAnimation(DeathAnim, /*bLooping*/ false);
+
+			// Respawn outlasts the clip, so let physics take the body before the last frame lands.
+			const float RagdollDelay = FMath::Max(0.f, DeathAnim->GetPlayLength() - DeathRagdollLeadTime);
+			GetWorldTimerManager().SetTimer(DeathRagdollTimer, this,
+				&AWishCraftCharacter::EnterDeathRagdoll, RagdollDelay, false);
+		}
+
 		if (DeathEffect)
 		{
 			// World, not relative: the ash should rise and disperse where the player died, not chase a
@@ -618,4 +642,25 @@ void AWishCraftCharacter::MulticastDeathFeedback_Implementation()
 
 	UE_LOG(LogSandbox, Log, TEXT("Death feedback for %s (%s)"), *GetNameSafe(this),
 		HasAuthority() ? TEXT("server") : TEXT("client"));
+}
+
+void AWishCraftCharacter::EnterDeathRagdoll()
+{
+	USkeletalMeshComponent* AvatarMesh = GetMesh();
+	if (!AvatarMesh)
+	{
+		return;
+	}
+
+	// Stop blocking with the shape the body was standing in, or it hangs on its own capsule.
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	// Physics is not replicated, so every machine settles its own copy of the corpse.
+	AvatarMesh->SetCollisionProfileName(TEXT("Ragdoll"));
+	AvatarMesh->SetAllBodiesSimulatePhysics(true);
+	AvatarMesh->SetSimulatePhysics(true);
+	AvatarMesh->WakeAllRigidBodies();
+	AvatarMesh->bBlendPhysics = true;
+
+	UE_LOG(LogSandbox, Log, TEXT("%s went limp"), *GetNameSafe(this));
 }
