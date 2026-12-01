@@ -1,11 +1,29 @@
 # Intent model
 
-> **Current state (2026-11-28).** The shipped checkpoint is **P45** (`model.pt`, md5 `4b672d5cb33f6f9fbee243fedd6fd4fc`), not P39:
-> served as played **0.980 token set / 0.971 intent**, residual 18 of 588, floor 0.50, served vocabulary Fireball 12 /
-> Invisibility 13 / SpeedBoost 12 keywords. The tables below are P39-era and are kept as the record of that stage.
-> The model is **not wired into the game**: the game types through a deterministic phrase book, the model speaks the retired
-> three-token vocabulary, and the client keyword fallback it was measured with no longer exists. Protected files and operating
-> rules are in `Docs/ProjectGuide.md` section 9 and the journal's P81 entry.
+> **Current state (2026-12-01).** This directory serves two things, and only one of them is the game.
+>
+> **The game calls `POST /rules_recipe`** — `URecipeSettings::RecipeServiceURL`,
+> `http://127.0.0.1:8077/rules_recipe` (`Config/DefaultGame.ini:37`), parsed by
+> `AWishCraftPlayerController::OnRecipeResponse` and applied through
+> `UAbilityLoadoutManager::ServerAddComposedRecipe`. The body is `{"text": ...}`; the answer is
+> `{"recipe": {...} | null, "confidence": float}` with the answering path in the service's
+> `X-Recipe-Source` header (`model` / `refused`) — the game reads the body only, and that header is
+> for the Python probes and `logs/recipe_calls.jsonl`. Every call is appended to that log. The shipped
+> checkpoint is **`model_recipes.pt`**: `GET /health` reports 2,350 vocabulary words, 14 effect
+> bundles and a 0.50 floor. That half is `generate_recipes.py`, `train_recipes.py`, `recipe_schema.py`,
+> `recipe_labels.json`, `recipe_vocab.json`, `recipe_train.jsonl` / `recipe_valid.jsonl`. What P103 to
+> P111 fixed, with the measurements: `Docs/BuildJournal.md`; the summary a visitor wants:
+> `README.md` at the project root.
+>
+> **Everything from "Read this first" to "Reproduce" below documents the retired `/rules` three-token
+> model** (P39 / P45, `model.pt`, `catalogue.json`, 588 live rows, exclusion + clauses + model). It is
+> kept intact because it is the record of how those numbers were earned — but it is not the shipped
+> path. The game no longer calls `/rules` at all, and the client keyword parser,
+> `URuleParserLibrary` and `ULoadoutValidator` were deleted on 2026-11-26. Read it as measurement
+> history, not as operating instructions.
+>
+> `Docs/ProjectGuide.md`, cited by older notes in this file, never existed. `Docs/BuildJournal.md` is
+> the reference that was meant.
 
 A small, purpose-trained model that turns a free-text rule into **ability names plus
 parameter buckets**. It is not a language model bolted on for novelty: it exists because
