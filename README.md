@@ -8,7 +8,7 @@ delivery, a shape and a list of effects — and a typed sentence becomes a valid
 Status: all seven build phases closed, plus the cosmetics and element-colour work since. Two clients on a listen server,
 abilities replicate, cosmetics spawn on every machine, 14/14 automation tests green (headless run, 2026-11-28).
 
-**New here? Read `Docs/ProjectGuide.md` first.** It is the current map of the project and the rules for working in it.
+**New here?** Read the netcode section below, then `Docs/Wishcraft_Design_AsBuilt_v2.md` for the decisions and what each one cost.
 
 ---
 
@@ -28,8 +28,10 @@ object a designer placed, and it has to survive a network round trip without for
 
 ```mermaid
 flowchart LR
-    A[Typed phrase<br/>WBP_RuleInput] --> B[RuleParserLibrary<br/>phrase to recipe]
-    B --> C[LoadoutValidator<br/>structure and ranges]
+    A[Typed phrase<br/>WBP_RuleInput] --> B[Recipe service<br/>sentence to recipe]
+    B -->|service down| B2[Phrase book<br/>DA_Ruleset]
+    B --> C[URulesetDataAsset<br/>structure and ranges]
+    B2 --> C
     C -->|rejected| D[Message back to the typist]
     C -->|accepted| E[GameState.ServerSetRuleset<br/>array indexed by slot]
     E --> F[Replicates<br/>OnRep_Ruleset]
@@ -46,7 +48,7 @@ flowchart LR
     classDef client fill:#7b68ee,stroke:#6a5acd,color:#fff
     classDef reject fill:#d15858,stroke:#e74c3c,color:#fff
     class A input
-    class B,C validation
+    class B,B2,C validation
     class E,J,K server
     class F,G,H,I,L client
     class D reject
@@ -80,10 +82,13 @@ Everything balance-shaped lives in data, not code:
 
 - `URulesetDataAsset` — per-element and per-delivery ranges. `ClampEffectSpec` forces every argument outside its range to
   zero, so an unused argument cannot smuggle a value through.
-- `UElementDefinition` — colour, status it applies, HUD affordances.
+- `UElementDefinition` — the element's palette, each entry named by the Niagara parameter it drives: flat colours
+  (`Colors`), gradients (`ColorCurves`, edited with Niagara's own curve editor) and materials (`Materials`), plus the
+  status it applies.
 - `UEffectDefinition` / `UStatusTemplate` — what an effect actually does when it lands.
-- `URecipeCosmeticsDataAsset` — one Niagara system per delivery (plus optional per-form looks), and the parameter names the
-  element writes its colours, gradients and materials into.
+- `URecipeCosmeticsDataAsset` — one Niagara system per delivery, plus optional per-form looks. Its
+  `ApplyElementLook` writes the element's palette onto every effect a recipe spawns: trail, impact, cast effect,
+  blast-radius ring and shield.
 
 A new ability is a row of data. A new *delivery* is the only thing that needs new C++.
 
@@ -91,22 +96,22 @@ A new ability is a row of data. A new *delivery* is the only thing that needs ne
 
 ## Where the AI hook fits
 
-**Today the game turns a phrase into a recipe with a deterministic phrase book, not a model.** `ApplyPhrase` resolves the
-typed text against `DA_Ruleset.PhraseBook` (exact match first, then the longest row whose words all appear), and the
-recipe is validated and clamped like any other. The ability path never waits on anything it cannot explain.
+**A small model turns the sentence into a recipe; the game decides whether to accept it.** The host's text is posted to
+a local service (`Tools/intent_model/serve.py`, `POST /rules_recipe`, URL in `Config/DefaultGame.ini` under
+`[/Script/WishCraft.RecipeSettings]`). It answers with a recipe and a confidence. The client parses it
+(`AWishCraftPlayerController::OnRecipeResponse`) and hands it to `UAbilityLoadoutManager::ServerAddComposedRecipe`, which
+validates and clamps it exactly like any other recipe. The model never decides numbers or legality, only which element,
+delivery, shape, form and effects the sentence names.
 
-A separate intent model exists in `Tools/intent_model/` and is **not connected to the game**. It was built against the
-retired three-token vocabulary, before abilities became recipes, and cannot express a recipe; reconnecting it means
-retraining. What is true of it:
+If the service is down, errors or refuses, the client falls back to the deterministic phrase book
+(`DA_Ruleset.PhraseBook`), so a named phrase still works with no model running.
 
-- Measured on a 588-row corpus at confidence floor 0.50, with the served three-token vocabulary: **0.980 token set /
-  0.971 intent as played** (checkpoint P45), residual 18 rows. Quote the floor and the vocabulary with any figure.
-- Four layers answer in order: exclusion rules, clause handling, the model, and a keyword fallback on an empty answer.
-  The fallback lived in the game client and was deleted with the token layer.
-- The exam files are fixed and hash-checked, so every published number stays comparable.
+The shipped model (checkpoint P111, `Tools/intent_model/model_recipes.pt`): a 605,014-parameter Transformer with five
+classification heads (support, element, delivery, shape, form) and a 9-way multi-label over effects, trained on a
+17,599-row generated corpus. Best validation epoch: element 0.988, delivery 0.997, shape 0.975, form 0.992, effects 0.721,
+whole recipe exact 0.696. `Tools/intent_model/README.md` has the operating rules.
 
-`Docs/IntentModelTutorial.md` walks the model from corpus to checkpoint (up to P40); `Tools/intent_model/README.md` has
-the operating rules and the later measurements.
+The earlier three-token intent model (P45) is retired with the token layer; `Docs/IntentModelTutorial.md` documents it.
 
 ---
 
@@ -129,8 +134,9 @@ the operating rules and the later measurements.
 both machines; the HUD readout showing the cast recipe on the non-host client; a projectile that reaches its target from
 behind the shared framing camera; 14/14 automation tests over the ruleset, the phrase book and the asset tables.
 
-**Built but not yet seen.** The `Form` mechanism for a spiked projectile compiles and the lookup is in place, but no form
-row is authored (it needs a mesh and material) and it has not been played.
+**Built but not yet seen.** `ApplyElementLook` writes each element's colours, gradients and materials onto every recipe
+effect, but no play session has checked each element's look on screen. (The `Pointed` form, the spiked projectile, is
+authored and has been seen in play.)
 
 **Not done, and known.** `Melee` and `Placed` have enum values, cosmetics rows and no implementation. There is no GAS —
 activation, cooldown and tags are hand-rolled on purpose (see the brief, decision 2). The HUD has no cooldown readout.
@@ -142,7 +148,6 @@ The projectile lock-on assumes exactly one other player and would need a target-
 
 | Document | What is in it |
 | --- | --- |
-| `Docs/ProjectGuide.md` | **Start here.** Current architecture, file map, data assets, working rules, known issues |
 | `Docs/BuildJournal.md` | The build as a tutorial: every system explained file by file, and every bug with its cause and evidence |
 | `Docs/Wishcraft Design Document and Agent Brief.md` | The brief this was built to — scope, decisions and their costs, working rules |
 | `Docs/Wishcraft_Design_AsBuilt_v2.md` | What the design became once it met the engine (its ability model is superseded; see the banner in that file) |
