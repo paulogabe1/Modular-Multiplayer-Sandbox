@@ -10,6 +10,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/RecipeSettings.h"
+#include "Core/WishCraftCharacter.h"
 #include "Core/WishCraftPlayerController.h"
 
 namespace
@@ -291,6 +292,37 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 	// Resolved by the shared rule, so the actor that flies and the muzzle effect played beside it cannot
 	// disagree about which way the shot goes.
 	const FRotator AimRotation = ResolveAimRotation(Caster, SpawnOrigin);
+
+	// Point-blank: a projectile created this close is already inside its target, so it reads as passing
+	// through it. The shot lands as a melee instead - same effects, same impact, no actor in between.
+	if (Settings.PointBlankRange > 0.f)
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(RecipePointBlank), false, Caster);
+		const FVector ProbeEnd = SpawnOrigin + AimRotation.Vector() * Settings.PointBlankRange;
+
+		if (World->SweepSingleByChannel(Hit, SpawnOrigin, ProbeEnd, FQuat::Identity, ECC_Pawn,
+			FCollisionShape::MakeSphere(Settings.PointBlankProbeRadius), Params) && Hit.GetActor())
+		{
+			TArray<AActor*> Targets;
+			RecipeShape::GatherTargets(World, Recipe.Shape, Hit.ImpactPoint, AimRotation.Vector(),
+				Hit.GetActor(), Caster, Targets);
+
+			for (AActor* Target : Targets)
+			{
+				const FEffectContext Context = URecipeEffectRunner::MakeContext(Target, Caster, Recipe, Rules);
+				URecipeEffectRunner::ApplyAll(Context, Recipe.Effects, Rules);
+			}
+
+			if (AWishCraftCharacter* CasterCharacter = Cast<AWishCraftCharacter>(Caster))
+			{
+				CasterCharacter->MulticastPlayDeliveryImpact(Hit.ImpactPoint, AimRotation, Recipe.Delivery,
+					Recipe.Element, Recipe.Form, 1.f);
+			}
+
+			return true;
+		}
+	}
 
 	// Ahead of the origin rather than at it, so it cannot overlap its own caster on the first tick.
 	const FVector SpawnLocation = SpawnOrigin + AimRotation.Vector() * Settings.ProjectileSpawnOffset;

@@ -19,6 +19,7 @@
 #include "Core/WishCraft.h"
 #include "Core/WishCraftGameState.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimInstance.h"
 #include "Net/UnrealNetwork.h"
 #include "Abilities/RecipeAbilityComponent.h"
 
@@ -119,6 +120,11 @@ void AWishCraftCharacter::BeginPlay()
 	// visible to the player who took it.
 	if (HealthComponent)
 	{
+		// Seeded on every machine. Left at the sentinel a client would swallow its first replicated hit as
+		// if it were a baseline, losing that hit's own sound, flash and shake; the flinch would still show,
+		// because that one arrives as a multicast.
+		LastKnownHealth = HealthComponent->GetHealth();
+
 		HealthComponent->OnDeath.AddDynamic(this, &AWishCraftCharacter::HandleDeath);
 		HealthComponent->OnHealthChanged.AddDynamic(this, &AWishCraftCharacter::HandleHealthChanged);
 	}
@@ -451,10 +457,54 @@ static void PlayImpactCameraShake(UWorld* World, UClass* ShakeClass, float Scale
 	}
 }
 
+void AWishCraftCharacter::MulticastPlayDeliveryImpact_Implementation(FVector ImpactLocation,
+	FRotator ImpactRotation, EDelivery Delivery, EElement Element, FName Form, float ShakeScale)
+{
+	const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics();
+	UWorld* World = GetWorld();
+	if (!Cosmetics || !World)
+	{
+		return;
+	}
+
+	const FDeliveryCosmetics* Row = Cosmetics->FindBody(Delivery, Form);
+	if (!Row)
+	{
+		UE_LOG(LogSandbox, Warning, TEXT("No cosmetic row for delivery %s; nothing plays where it landed."),
+			*RecipeText::Delivery(Delivery));
+		return;
+	}
+
+	FResolvedDeliveryCosmetics Resolved;
+	Row->Resolve(Resolved);
+
+	// The element travels as an identity, not a colour: every machine reads the same ruleset row, so the flat
+	// colours and the gradients that follow come from one place.
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	const UElementDefinition* Definition = Rules ? Rules->FindElement(Element) : nullptr;
+
+	if (Resolved.ImpactEffect)
+	{
+		if (UNiagaraComponent* Impact = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World,
+			Resolved.ImpactEffect, ImpactLocation, ImpactRotation, FVector(1.f), /*bAutoDestroy*/ true))
+		{
+			URecipeCosmeticsDataAsset::ApplyElementLook(Impact, Definition, Cosmetics->FallbackColor);
+		}
+	}
+
+	if (Resolved.ImpactSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Resolved.ImpactSound, ImpactLocation);
+	}
+
+	PlayImpactCameraShake(World, Resolved.ImpactShake.Get(), ShakeScale);
+}
+
 void AWishCraftCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	UpdateHitReaction(DeltaSeconds);
 	UpdateShieldAura();
 
 	// Visibility is applied here rather than in the effect runner: each machine hides its own pawn from
@@ -575,6 +625,16 @@ void AWishCraftCharacter::HandleHealthChanged(float NewHealth, float MaxHealth)
 		return;
 	}
 
+	// A status tick damages through the same path, and its own context marks it as one, so a burning
+	// player flashes white and shakes but never staggers on every burn tick.
+	const bool bWasHit = !HealthComponent || HealthComponent->WasLastDamageHit();
+
+	// The server owns the hit and picks the clip; every machine plays what the multicast hands it.
+	if (HasAuthority() && bWasHit && NewHealth > 0.f && HitReactionAnimations.Num() > 0)
+	{
+		MulticastHitReaction(FMath::RandRange(0, HitReactionAnimations.Num() - 1));
+	}
+
 	if (USkeletalMeshComponent* AvatarMesh = GetMesh())
 	{
 		if (HitEffect)
@@ -614,6 +674,10 @@ void AWishCraftCharacter::PlaySpawnFeedback()
 
 void AWishCraftCharacter::MulticastDeathFeedback_Implementation(int32 DeathAnimIndex)
 {
+	// The corpse keeps the pose; a pending flinch restore must not pull the AnimBP back over it.
+	bDeathPoseActive = true;
+	HitReactionRemaining = 0.f;
+
 	if (USkeletalMeshComponent* AvatarMesh = GetMesh())
 	{
 		if (DeathAnimations.IsValidIndex(DeathAnimIndex) && DeathAnimations[DeathAnimIndex])
@@ -645,6 +709,45 @@ void AWishCraftCharacter::MulticastDeathFeedback_Implementation(int32 DeathAnimI
 
 	UE_LOG(LogSandbox, Log, TEXT("Death feedback for %s (%s)"), *GetNameSafe(this),
 		HasAuthority() ? TEXT("server") : TEXT("client"));
+}
+
+void AWishCraftCharacter::MulticastHitReaction_Implementation(int32 AnimIndex)
+{
+	USkeletalMeshComponent* AvatarMesh = GetMesh();
+	if (!AvatarMesh || !HitReactionAnimations.IsValidIndex(AnimIndex) || !HitReactionAnimations[AnimIndex])
+	{
+		return;
+	}
+
+	// One flinch at a time: restarting on every hit of a burst reads as a stutter, not a stagger.
+	if (HitReactionRemaining > 0.f || bDeathPoseActive)
+	{
+		return;
+	}
+
+	UAnimInstance* AnimInstance = AvatarMesh->GetAnimInstance();
+	if (!AnimInstance)
+	{
+		return;
+	}
+
+	UAnimSequence* Reaction = HitReactionAnimations[AnimIndex];
+
+	// Through the slot, not PlayAnimation: the slot blends the flinch over locomotion and hands the pose
+	// back when it ends, so the mesh never leaves AnimBP mode and cannot be left in a bind pose.
+	AnimInstance->PlaySlotAnimationAsDynamicMontage(Reaction, HitReactionSlot, 0.05f, 0.15f, 1.f, 1);
+	HitReactionRemaining = FMath::Max(0.05f, Reaction->GetPlayLength());
+
+	UE_LOG(LogSandbox, Log, TEXT("Hit reaction %s on %s (%.2fs)"), *GetNameSafe(Reaction),
+		*GetNameSafe(this), HitReactionRemaining);
+}
+
+void AWishCraftCharacter::UpdateHitReaction(float DeltaSeconds)
+{
+	if (HitReactionRemaining > 0.f)
+	{
+		HitReactionRemaining -= DeltaSeconds;
+	}
 }
 
 void AWishCraftCharacter::EnterDeathRagdoll()

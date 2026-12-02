@@ -123,6 +123,18 @@ public:
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
 	float ProjectileSpawnOffset = 80.f;
 
+	/**
+	 * How close a target has to be for a projectile recipe to land as a melee instead of spawning one. A projectile
+	 * created inside its target reads as passing through it, so a point-blank shot is applied directly. Zero
+	 * disables the check and every shot spawns a projectile.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
+	float PointBlankRange = 200.f;
+
+	/** Radius swept ahead of the caster to find a target inside PointBlankRange. */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
+	float PointBlankProbeRadius = 30.f;
+
 	/** Where on a pawn's height a projectile is spawned and aimed, as a fraction of its collision half height. */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
 	float AimHeightFraction = 0.6f;

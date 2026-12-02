@@ -97,9 +97,6 @@ protected:
 	UFUNCTION()
 	void HandleOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
-	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastExplode();
-
 	/** Resolves the recipe's shape, then applies its effect list to every target it caught. */
 	void Explode(AActor* DirectHitActor);
 

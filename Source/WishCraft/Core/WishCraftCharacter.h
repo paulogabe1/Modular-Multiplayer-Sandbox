@@ -126,6 +126,15 @@ public:
 	UFUNCTION()
 	void HandleHealthChanged(float NewHealth, float MaxHealth);
 
+	/**
+	 * Played by the caster on every machine, because the projectile is destroyed in the frame it lands and an RPC
+	 * sent from it would be thrown away with its channel. Delivery, element and form travel as identities, so each
+	 * machine resolves the same cosmetic row and the same element colours.
+	 */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayDeliveryImpact(FVector ImpactLocation, FRotator ImpactRotation, EDelivery Delivery,
+		EElement Element, FName Form, float ShakeScale);
+
 protected:
 
 	/** Plays the spawn-in effect on every machine that can see this character. */
@@ -169,6 +178,30 @@ protected:
 	void EnterDeathRagdoll();
 
 	FTimerHandle DeathRagdollTimer;
+
+	/**
+	 * One is picked per hit by the server and played on every machine, so both screens flinch alike.
+	 * Played through the AnimBP's slot rather than single-node, so locomotion carries on underneath.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	TArray<TObjectPtr<UAnimSequence>> HitReactionAnimations;
+
+	/** Plays a hit reaction on every machine. The server owns the hit and picks the clip. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastHitReaction(int32 AnimIndex);
+
+	/** Counts down on Tick; a flinch may only start again once it reaches zero. */
+	void UpdateHitReaction(float DeltaSeconds);
+
+	/** AnimBP slot the flinch plays through. ABP_Unarmed carries DefaultSlot between its states and the pose. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	FName HitReactionSlot = TEXT("DefaultSlot");
+
+	/** Seconds left on the flinch. Zero or less means another one may start. */
+	float HitReactionRemaining = 0.f;
+
+	/** Set once the death clip owns the pose, so a flinch cannot pull the AnimBP back over a corpse. */
+	bool bDeathPoseActive = false;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
 	TObjectPtr<UNiagaraSystem> SpawnEffect;

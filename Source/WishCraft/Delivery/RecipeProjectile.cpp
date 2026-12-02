@@ -6,6 +6,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/RecipeSettings.h"
+#include "Core/WishCraftCharacter.h"
 #include "Data/RecipeDefinitions.h"
 #include "Data/RulesetDataAsset.h"
 #include "Delivery/DeliveryBehavior.h"
@@ -286,80 +287,14 @@ void ARecipeProjectile::Explode(AActor* DirectHitActor)
 		URecipeEffectRunner::ApplyAll(Context, Recipe.Effects, Rules);
 	}
 
-	// The cosmetic half: the impact system, the sound, the shake and the destroy.
-	MulticastExplode();
+	// The impact is played by the caster: an RPC sent from this actor is queued on its channel and thrown away
+	// when the destroy below closes that channel in the same frame.
+	if (AWishCraftCharacter* Caster = Cast<AWishCraftCharacter>(GetOwner()))
+	{
+		Caster->MulticastPlayDeliveryImpact(GetActorLocation(), GetActorRotation(), Recipe.Delivery,
+			Recipe.Element, Recipe.Form, ImpactShakeScale);
+	}
+
 	Destroy();
 }
 
-void ARecipeProjectile::MulticastExplode_Implementation()
-{
-	// A client can hear the impact before the delivery has replicated, so the row is resolved here as well;
-	// an already-applied row costs one bool.
-	if (!bCosmeticsApplied)
-	{
-		ApplyCosmetics();
-	}
-
-	const FVector ImpactLocation = GetActorLocation();
-	const FRotator ImpactRotation = GetActorRotation();
-
-	if (MeshComponent)
-	{
-		MeshComponent->SetVisibility(false, true);
-	}
-
-	if (CollisionComponent)
-	{
-		CollisionComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	}
-
-	if (TrailComponent)
-	{
-		TrailComponent->Deactivate();
-	}
-
-	if (GlowLight)
-	{
-		GlowLight->SetVisibility(false);
-	}
-
-	if (Cosmetics.ImpactEffect)
-	{
-		UNiagaraComponent* Impact = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Cosmetics.ImpactEffect,
-			ImpactLocation, ImpactRotation, FVector(1.f), /*bAutoDestroy*/ true);
-
-		// One impact system serves every element, so the element's whole look is written onto the spawned
-		// instance. A system that declares none of those keeps the colours it was authored with.
-		if (Impact)
-		{
-			const URecipeCosmeticsDataAsset* Source = URecipeSettings::GetCosmetics();
-			URecipeCosmeticsDataAsset::ApplyElementLook(Impact, ResolveElementRow(Recipe.Element),
-				Source ? Source->FallbackColor : FLinearColor::White);
-		}
-	}
-
-	if (Cosmetics.ImpactSound)
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, Cosmetics.ImpactSound, ImpactLocation);
-	}
-
-	// A hit you can feel. Local controllers only: a remote client's view is its own business.
-	if (UClass* ShakeClass = Cosmetics.ImpactShake.Get())
-	{
-		if (UWorld* World = GetWorld())
-		{
-			for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
-			{
-				if (APlayerController* PlayerController = It->Get())
-				{
-					if (PlayerController->IsLocalController())
-					{
-						PlayerController->ClientStartCameraShake(ShakeClass, ImpactShakeScale);
-					}
-				}
-			}
-		}
-	}
-
-	UE_LOG(LogSandbox, Verbose, TEXT("Projectile exploded"));
-}
