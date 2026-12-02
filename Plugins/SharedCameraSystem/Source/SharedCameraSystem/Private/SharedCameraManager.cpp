@@ -100,11 +100,18 @@ void ASharedCameraManager::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	// A death destroys the pawn and the GameMode spawns a fresh one, so the destroyed actor stays in
-	// the array and its replacement is appended behind it. Prune before choosing the pair, or the
-	// framing locks onto dead actors and dereferences null once GC clears the slot.
-	Players.RemoveAll([](const auto& Player) { return !IsValid(Player); });
+	// the array. Only the server prunes: Players is replicated, and a client's local RemoveAll edits a
+	// copy the server never resends, which left that screen framing one pawn at arm zero.
+	if (HasAuthority())
+	{
+		Players.RemoveAll([](const auto& Player) { return !IsValid(Player); });
+	}
 
-	if (Players.Num() >= 2) CalculateVal();
+	// A client can still hold an entry the server has dropped, so check the pair before reading it.
+	if (Players.Num() >= 2 && IsValid(Players[0]) && IsValid(Players[1]))
+	{
+		CalculateVal();
+	}
 }
 
 void ASharedCameraManager::CalculateVal()

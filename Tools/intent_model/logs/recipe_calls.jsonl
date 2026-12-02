@@ -223,3 +223,4 @@
 {"confidence": 0.998, "recipe": {"delivery": "PROJECTILE", "effects": [{"template": null, "type": "DAMAGE"}], "element": "FIRE", "form": null, "shape": "SINGLE"}, "source": "model", "text": "firefist", "ts": "2026-12-01T19:32:45"}
 {"confidence": 0.9918, "recipe": {"delivery": "PROJECTILE", "effects": [{"template": null, "type": "DAMAGE"}], "element": "WATER", "form": null, "shape": "SINGLE"}, "source": "model", "text": "selfdestruct", "ts": "2026-12-01T19:32:45"}
 {"confidence": 0.998, "recipe": {"delivery": "PROJECTILE", "effects": [{"template": null, "type": "DAMAGE"}], "element": "FIRE", "form": null, "shape": "SINGLE"}, "source": "model", "text": "firefist", "ts": "2026-12-01T19:34:46"}
+{"confidence": 0.9987, "recipe": {"delivery": "PROJECTILE", "effects": [{"template": null, "type": "DAMAGE"}], "element": "ICE", "form": null, "shape": "SINGLE"}, "source": "model", "text": "ice projectile", "ts": "2026-12-02T01:47:04"}

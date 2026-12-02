@@ -9,6 +9,8 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "TravelUtils.generated.h"
 
+class UWorld;
+
 UCLASS()
 class UTravelStatics : public UBlueprintFunctionLibrary
 {
@@ -22,4 +24,14 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "WishCraft|Travel", meta = (WorldContext = "WorldContextObject"))
 	static void ServerTravelTo(const UObject* WorldContextObject, FName MapName);
+
+	/**
+	 * The same travel, from a soft level reference.
+	 *
+	 * Soft on purpose: a hard UWorld pointer on a Blueprint class default keeps that map's world and
+	 * package alive, and the editor then fails the next map load with "World Memory Leaks". The map URL
+	 * only wants the asset name, which the soft path already holds, so nothing has to be loaded to read it.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "WishCraft|Travel", meta = (WorldContext = "WorldContextObject"))
+	static void ServerTravelToLevel(const UObject* WorldContextObject, TSoftObjectPtr<UWorld> Level);
 };
