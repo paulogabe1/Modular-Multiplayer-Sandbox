@@ -137,6 +137,9 @@ protected:
 	/** Kills for the player at Index, 0 when that slot is empty. */
 	int32 GetPlayerKillsAt(int32 Index) const;
 
-	/** Index of Player in PlayerArray, INDEX_NONE when they are not in it. */
+	/** The roster in a fixed order, so both screens number the players identically. */
+	void GetOrderedPlayers(TArray<APlayerState*>& OutPlayers) const;
+
+	/** Index of Player in the ordered roster, INDEX_NONE when they are not in it. */
 	int32 IndexOfPlayer(const APlayerState* Player) const;
 };

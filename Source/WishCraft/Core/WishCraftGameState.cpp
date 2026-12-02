@@ -183,18 +183,29 @@ int32 AWishCraftGameState::GetKills(APlayerState* Player) const
 	return Entry ? Entry->Kills : 0;
 }
 
-int32 AWishCraftGameState::GetPlayerKillsAt(int32 Index) const
+void AWishCraftGameState::GetOrderedPlayers(TArray<APlayerState*>& OutPlayers) const
 {
-	if (!PlayerArray.IsValidIndex(Index) || !PlayerArray[Index])
+	OutPlayers.Reset();
+
+	for (APlayerState* Entry : PlayerArray)
 	{
-		return 0;
+		if (Entry)
+		{
+			OutPlayers.Add(Entry);
+		}
 	}
 
-	APlayerState* Player = PlayerArray[Index];
-	const FMatchScore* Entry = Scores.FindByPredicate(
-		[Player](const FMatchScore& Score) { return Score.Player == Player; });
+	// PlayerArray fills in the order the states replicated, which is not the same on every machine.
+	// PlayerId is assigned by the server, so ordering by it numbers the players identically everywhere.
+	OutPlayers.Sort([](const APlayerState& A, const APlayerState& B) { return A.GetPlayerId() < B.GetPlayerId(); });
+}
 
-	return Entry ? Entry->Kills : 0;
+int32 AWishCraftGameState::GetPlayerKillsAt(int32 Index) const
+{
+	TArray<APlayerState*> Ordered;
+	GetOrderedPlayers(Ordered);
+
+	return Ordered.IsValidIndex(Index) ? GetKills(Ordered[Index]) : 0;
 }
 
 int32 AWishCraftGameState::IndexOfPlayer(const APlayerState* Player) const
@@ -204,13 +215,18 @@ int32 AWishCraftGameState::IndexOfPlayer(const APlayerState* Player) const
 		return INDEX_NONE;
 	}
 
-	return PlayerArray.IndexOfByPredicate(
-		[Player](const TObjectPtr<APlayerState>& Entry) { return Entry == Player; });
+	TArray<APlayerState*> Ordered;
+	GetOrderedPlayers(Ordered);
+
+	return Ordered.IndexOfByPredicate([Player](const APlayerState* Entry) { return Entry == Player; });
 }
 
 FText AWishCraftGameState::GetPlayerLabel(int32 Index) const
 {
-	if (!PlayerArray.IsValidIndex(Index))
+	TArray<APlayerState*> Ordered;
+	GetOrderedPlayers(Ordered);
+
+	if (!Ordered.IsValidIndex(Index))
 	{
 		return FText::GetEmpty();
 	}
@@ -220,12 +236,15 @@ FText AWishCraftGameState::GetPlayerLabel(int32 Index) const
 
 FText AWishCraftGameState::GetPlayerDeviceName(int32 Index) const
 {
-	if (!PlayerArray.IsValidIndex(Index) || !PlayerArray[Index])
+	TArray<APlayerState*> Ordered;
+	GetOrderedPlayers(Ordered);
+
+	if (!Ordered.IsValidIndex(Index))
 	{
 		return FText::GetEmpty();
 	}
 
-	return FText::FromString(PlayerArray[Index]->GetPlayerName());
+	return FText::FromString(Ordered[Index]->GetPlayerName());
 }
 
 FText AWishCraftGameState::GetPlayerScoreText(int32 Index) const
@@ -244,14 +263,17 @@ FText AWishCraftGameState::GetPlayerScoreText(int32 Index) const
 
 FText AWishCraftGameState::GetScoreText() const
 {
+	TArray<APlayerState*> Ordered;
+	GetOrderedPlayers(Ordered);
+
 	// Driven by the roster rather than the tally: the board has to read 0 - 0 before the first kill lands.
-	if (PlayerArray.Num() == 0)
+	if (Ordered.Num() == 0)
 	{
 		return FText::FromString(FString::Printf(TEXT("%d rounds"), MaxRounds));
 	}
 
 	TArray<FString> Parts;
-	for (int32 Index = 0; Index < PlayerArray.Num(); ++Index)
+	for (int32 Index = 0; Index < Ordered.Num(); ++Index)
 	{
 		const FText Line = GetPlayerScoreText(Index);
 		if (!Line.IsEmpty())
