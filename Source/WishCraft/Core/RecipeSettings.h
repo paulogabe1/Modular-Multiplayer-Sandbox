@@ -84,10 +84,10 @@ public:
 	FString RecipeServiceURL = TEXT("http://127.0.0.1:8077/rules_recipe");
 
 	/**
-	 * What the editor starts when nothing answers RecipeServiceURL, and stops when the match ends. Editor only:
-	 * a packaged build talks to the URL above and nothing else. A .bat or .cmd is run through cmd, so the launch
-	 * command stays in a script that can still be run by hand. Relative paths resolve against the project
-	 * directory. Empty leaves starting the service to the developer.
+	 * What the game starts when nothing answers RecipeServiceURL, and stops when the match ends. A .bat or .cmd is
+	 * run through cmd, so the launch command stays in a script that can still be run by hand. Relative paths
+	 * resolve against the project directory in the editor, and against the folder holding the executable in a
+	 * packaged build. Empty leaves starting the service to the developer.
 	 */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Intent")
 	FString RecipeServiceExecutable;

@@ -11,10 +11,21 @@
 
 namespace
 {
+	// Where a relative path in config is measured from. The editor measures from the project; a package has no
+	// project directory, so it measures from the folder holding the executable, which is where the service ships.
+	FString RecipeServiceBaseDir()
+	{
+#if WITH_EDITOR
+		return FPaths::ProjectDir();
+#else
+		return FPaths::GetPath(FPlatformProcess::ExecutablePath()) + TEXT("/");
+#endif
+	}
+
 	// A relative path in config is relative to the project, not to the editor's own working directory.
 	FString RecipeServiceResolvePath(const FString& Path)
 	{
-		return FPaths::IsRelative(Path) ? FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), Path) : Path;
+		return FPaths::IsRelative(Path) ? FPaths::ConvertRelativePathToFull(RecipeServiceBaseDir(), Path) : Path;
 	}
 
 	// PIE creates one GameInstance per local player, so two of these subsystems can exist in one process. The handle
@@ -143,7 +154,6 @@ void URecipeServiceSubsystem::LaunchService()
 {
 	bLaunchAttempted = true;
 
-#if WITH_EDITOR
 	const URecipeSettings& Settings = URecipeSettings::Get();
 	if (Settings.RecipeServiceExecutable.IsEmpty())
 	{
@@ -169,7 +179,7 @@ void URecipeServiceSubsystem::LaunchService()
 	}
 
 	const FString WorkingDirectory = Settings.RecipeServiceWorkingDirectory.IsEmpty()
-		? FPaths::ProjectDir()
+		? RecipeServiceBaseDir()
 		: RecipeServiceResolvePath(Settings.RecipeServiceWorkingDirectory);
 
 	// A second world in this process waits for the first one's process rather than launching a rival for the port.
@@ -196,11 +206,6 @@ void URecipeServiceSubsystem::LaunchService()
 	SecondsWaited = 0.f;
 	PollHandle = FTSTicker::GetCoreTicker().AddTicker(
 		FTickerDelegate::CreateUObject(this, &ThisClass::PollStartup), 0.5f);
-#else
-	UE_LOG(LogRecipe, Warning, TEXT("No composition service is running and a packaged build cannot start one; ")
-		TEXT("a rule the phrase book cannot name will fall back to the keyword parser."));
-	OnServiceStateChanged.Broadcast(false);
-#endif
 }
 
 bool URecipeServiceSubsystem::PollStartup(float DeltaSeconds)
