@@ -29,9 +29,13 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Health")
 	FOnDeath OnDeath;
 
-	/** Server only. */
+	/** Server only. bIsHit is false when the damage is a status tick rather than a hit. */
 	UFUNCTION(BlueprintCallable, Category = "Health")
-	void ApplyDamage(float Amount, AActor* DamageInstigator);
+	void ApplyDamage(float Amount, AActor* DamageInstigator, bool bIsHit = true);
+
+	/** True while OnHealthChanged is broadcasting the damage that was a real hit. */
+	UFUNCTION(BlueprintPure, Category = "Health")
+	bool WasLastDamageHit() const { return bLastDamageWasHit; }
 
 	UFUNCTION(BlueprintPure, Category = "Health")
 	bool IsDead() const { return bDead; }
@@ -52,6 +56,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_Health();
+
+	/** Set for the length of the OnHealthChanged broadcast, so a listener can tell a hit from a tick. */
+	bool bLastDamageWasHit = true;
 
 	UPROPERTY()
 	bool bDead = false;

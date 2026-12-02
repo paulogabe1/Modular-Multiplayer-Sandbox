@@ -58,6 +58,7 @@ void UStatusEffectComponent::ApplyStatus(const UStatusTemplate& Template, AActor
 	Context.TargetState = this;
 	Context.TargetHealth = GetOwner() ? GetOwner()->FindComponentByClass<UHealthComponent>() : nullptr;
 	Context.bAllowStatus = false;
+	Context.bStatusChild = true;
 	Context.ModifierSourceId = Template.TemplateName;
 
 	for (const FStatusChildEffect& Child : Added.Children)
@@ -220,6 +221,7 @@ void UStatusEffectComponent::AdvanceTime(float DeltaSeconds)
 	Context.TargetState = this;
 	Context.TargetHealth = GetOwner() ? GetOwner()->FindComponentByClass<UHealthComponent>() : nullptr;
 	Context.bAllowStatus = false;
+	Context.bStatusChild = true;
 
 	for (int32 Index = 0; Index < Statuses.Num(); )
 	{

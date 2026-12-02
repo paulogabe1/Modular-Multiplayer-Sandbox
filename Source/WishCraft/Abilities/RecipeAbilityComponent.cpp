@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameStateBase.h"
+#include "Match/HealthComponent.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -124,6 +125,16 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 	if (!Owner || !Owner->HasAuthority())
 	{
 		return false;
+	}
+
+	// A corpse holds no loadout. It stays in the world until it respawns, so without this it can still cast;
+	// checked here rather than on input because the death flag is server state.
+	if (const UHealthComponent* Health = Owner->FindComponentByClass<UHealthComponent>())
+	{
+		if (Health->IsDead())
+		{
+			return false;
+		}
 	}
 
 	if (!Recipes.IsValidIndex(Slot))

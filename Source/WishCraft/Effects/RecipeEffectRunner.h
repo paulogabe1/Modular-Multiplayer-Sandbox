@@ -36,6 +36,9 @@ struct FEffectContext
 	/** False while a status's children are applied: a status inside a status is banned. */
 	bool bAllowStatus = true;
 
+	/** True for a status's own children, whose damage ticks rather than hits. */
+	bool bStatusChild = false;
+
 	/** Modifier id a SpeedChange uses. A status child passes its template; a top-level spec passes None. */
 	FName ModifierSourceId = NAME_None;
 

@@ -83,7 +83,8 @@ float URecipeEffectRunner::Apply(const FEffectContext& Context, const FEffectSpe
 		const float Unabsorbed = Context.TargetState ? Context.TargetState->ConsumeAbsorb(Spec.Amount) : Spec.Amount;
 		if (Context.TargetHealth && Unabsorbed > 0.f)
 		{
-			Context.TargetHealth->ApplyDamage(Unabsorbed, Context.Instigator);
+			// A status child's damage is a tick, and a tick must not read as a hit to the victim's feedback.
+			Context.TargetHealth->ApplyDamage(Unabsorbed, Context.Instigator, /*bIsHit*/ !Context.bStatusChild);
 		}
 
 		return Unabsorbed;
