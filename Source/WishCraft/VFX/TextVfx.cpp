@@ -23,6 +23,12 @@ namespace
 	 *  keeps the glyphs' proportions whatever the line's length. */
 	constexpr int32 TextAtlasSize = 512;
 
+	/** Glyph heights across the usable width at the uniform size. Tracks the font, unlike a pixel count. */
+	constexpr float UniformLineEm = 9.f;
+
+	/** Margin kept clear on each side of the atlas. */
+	constexpr float AtlasPadding = 16.f;
+
 	/** Material parameter that receives the painted string. Matches the M_TextSprite graph. */
 	const TCHAR* TextTextureParameter = TEXT("TextTexture");
 
@@ -58,9 +64,17 @@ UTextureRenderTarget2D* UTextVfxStatics::PaintText(UWorld* World, const FString&
 
 	if (Canvas && Font)
 	{
-		// Centred rather than offset by hand: the atlas is one fixed size, so the line has to sit in the
-		// middle of it whatever its length, or a long label would run off the sprite.
-		const FVector2D Scale(1.f, 1.f);
+		// At scale 1 a line is ~10px in a 512px atlas, which reads as nothing on the sprite. Every label gets the
+		// same glyph height, shrunk only when the string would run past the edges.
+		const FVector2D BaseSize = Canvas->K2_TextSize(Font, Text, FVector2D(1.f, 1.f));
+		const float Usable = CanvasSize.X - AtlasPadding * 2.f;
+		float Factor = 1.f;
+		if (BaseSize.X > 0.f && BaseSize.Y > 0.f)
+		{
+			Factor = FMath::Min(Usable / (BaseSize.Y * UniformLineEm), Usable / BaseSize.X);
+		}
+
+		const FVector2D Scale(Factor, Factor);
 		const FVector2D TextSize = Canvas->K2_TextSize(Font, Text, Scale);
 		const FVector2D Position = (CanvasSize - TextSize) * 0.5f;
 
@@ -124,7 +138,9 @@ UNiagaraComponent* UTextVfxStatics::SpawnText(UWorld* World, const FString& Text
 	}
 
 	// The system owns the sprite; the painted material reaches its renderer through this user parameter.
-	Component->SetVariableObject(TextMaterialParameter, TextMaterial);
+	// Material, not Object: Niagara matches a user parameter by name AND type, and an Object write to a Material
+	// parameter is dropped without a warning.
+	Component->SetVariableMaterial(TextMaterialParameter, TextMaterial);
 
 	return Component;
 }

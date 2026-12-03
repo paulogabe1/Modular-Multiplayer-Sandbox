@@ -2,9 +2,7 @@
 
 **Type a rule, and the match changes.**
 
-WishCraft is a two-player arena game built in Unreal Engine 5.8. Instead of picking from a fixed list of powers, you
-write what you want in plain English. "A fireball that burns them" or "turn invisible" becomes a real ability for the
-rest of the match.
+WishCraft is a two-player arena game built in Unreal Engine 5.8. Instead of picking from a fixed list of powers, you write what you want in plain English and a local machine learning model builds the ability with predefined modules and functionality. Typing "fireballs", "turn invisible" or "ice shield" becomes a real ability for both players for the rest of the match.
 
 ## How it plays
 
@@ -25,8 +23,7 @@ An ability is built from four parts:
 | Shape | Single target, Cone, Orb (area) |
 | Effects | Damage, Burn / Slow / Wet / Poison, Shield, Speed change, Knockback, Invisibility |
 
-An ability can combine effects, so a fire projectile can do damage and set the target alight. Each element has its own
-colours, and its projectile, impact, trail and shield all take them on.
+Modularity and the ability to create abilities is the key concept of the game, therefore, an ability can combine effects, so a fire projectile can do damage and set the target alight. Each element has its own colours and parameters used to build the niagara vfx (from template niagara vfx assets) on the fly for the requested ability
 
 Every ability is checked against limits set in the game's data, so a typed rule can never be stronger than the game allows.
 
