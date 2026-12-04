@@ -80,3 +80,5 @@ __pycache__/
 *.pyc
 
 Docs/*
+
+Content/NiagaraExamples/*
