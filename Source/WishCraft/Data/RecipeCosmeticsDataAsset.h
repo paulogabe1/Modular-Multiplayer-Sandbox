@@ -184,24 +184,6 @@ public:
 	FLinearColor FallbackColor = FLinearColor::White;
 
 	/**
-	 * Drawn once per cast for a shape with a radius, so the area an Orb covers is visible instead of implied.
-	 * Sized from RecipeSettings, not from the system's own scale.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
-	TObjectPtr<UNiagaraSystem> ShapeRadiusEffect;
-
-	/**
-	 * Worn by a pawn while it still has absorb left. Its colours follow the element the newest absorb pool
-	 * recorded (see AWishCraftCharacter::UpdateShieldAura), not the cast that made it.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
-	TObjectPtr<UNiagaraSystem> ShieldEffect;
-
-	/** Tint for ShieldEffect. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
-	FLinearColor ShieldColor = FLinearColor(0.55f, 0.85f, 1.f, 1.f);
-
-	/**
 	 * Whether a cast draws its ability's name above the effect. On by default: a prototype that lets you type an
 	 * ability wants to show you which one it built. Off removes the label only - cast effect, radius ring and
 	 * trail are unaffected.
@@ -231,14 +213,6 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Text")
 	bool bUniformAbilityTextSize = true;
-
-	/**
-	 * Where ShieldEffect sits, measured from the wearer's lowest point rather than its root: the root is the
-	 * capsule and a capsule's origin is the middle of the body, so the character drops this by the collision
-	 * half height. Zero puts the effect on the ground plane the pawn stands on.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
-	FVector ShieldOffset = FVector::ZeroVector;
 
 	/** Null when this delivery has no row. */
 	UNiagaraSystem* FindEffect(EDelivery Delivery) const;

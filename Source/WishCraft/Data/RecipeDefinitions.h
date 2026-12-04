@@ -121,13 +121,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
 	TObjectPtr<UNiagaraSystem> CurveSourceSystem = nullptr;
 
-	/**
-	 * Parameter on the radius-ring system that receives a shape's radius in cm, authored bare because
-	 * QualifyParameterName() adds the User. namespace. The one name here that is not element-specific.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
-	FName ShapeRadiusParameter = TEXT("radius");
-
 	/** Other scalar user parameters, e.g. spawn count or scale. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
 	TMap<FName, float> ScalarOverrides;
@@ -154,9 +147,6 @@ public:
 	 * element-specific, so it is also the fallback when a recipe names an element the ruleset has no row for.
 	 */
 	static FName DefaultColorParameter();
-
-	/** The qualified name the shared radius-ring system reads a shape's radius from. */
-	static FName DefaultShapeRadiusParameter();
 
 	/**
 	 * The entry named DefaultColorParameter(): the element's signature colour, also used by gameplay for the effect
@@ -211,6 +201,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
 	FAbilityParamRange MultiplierRange;
 
+	/**
+	 * Worn while this effect is up: an Absorb's shield shell, and nothing at all for an effect that has no look of
+	 * its own. Empty plays nothing, which is the right default for the effects that show themselves through their
+	 * delivery instead.
+	 *
+	 * Here rather than in the cosmetics asset because the effect owns its own body - an Absorb looks like a shield
+	 * because it is an Absorb, not because a delivery looks that way in flight.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UNiagaraSystem> Effect = nullptr;
+
+	/** Ground ring drawn where this effect covers a radius. Empty draws no ring. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UNiagaraSystem> RadiusEffect = nullptr;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
 	FText DisplayName;
 };
@@ -260,6 +265,17 @@ public:
 	/** Capped by URulesetDataAsset::MaxStatusChildren. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Status")
 	TArray<FStatusChildEffect> Children;
+
+	/**
+	 * Spawned once when this status is applied and deactivated when it expires, so a Burn wears its flames for
+	 * exactly as long as it burns. Empty plays nothing.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UNiagaraSystem> Effect = nullptr;
+
+	/** Ground ring drawn for a status that covers a radius. Empty draws no ring. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UNiagaraSystem> RadiusEffect = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Status")
 	FText DisplayName;

@@ -140,6 +140,12 @@ public:
 
 	float GetStatusRemaining(FName Template) const;
 
+	/**
+	 * Names of every status running now, so a viewer can wear one effect per status. Read from replicated state,
+	 * not from a broadcast, which is what lets it answer on the server and on every client alike.
+	 */
+	void GetActiveStatusNames(TArray<FName>& OutNames) const;
+
 	int32 GetStatusCount() const { return Statuses.Num(); }
 
 	/**

@@ -67,11 +67,6 @@ FName UElementDefinition::DefaultColorParameter()
 	return FName(TEXT("User.ElementColor"));
 }
 
-FName UElementDefinition::DefaultShapeRadiusParameter()
-{
-	return FName(TEXT("User.radius"));
-}
-
 const FElementColorParameter* UElementDefinition::FindSignatureColor() const
 {
 	// The entry named DefaultColorParameter() is this element's signature colour - the one gameplay also uses for

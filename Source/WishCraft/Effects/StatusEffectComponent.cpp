@@ -202,6 +202,16 @@ float UStatusEffectComponent::GetStatusRemaining(FName Template) const
 	return Found ? Found->Remaining : 0.f;
 }
 
+void UStatusEffectComponent::GetActiveStatusNames(TArray<FName>& OutNames) const
+{
+	OutNames.Reset(Statuses.Num());
+
+	for (const FActiveStatus& Status : Statuses)
+	{
+		OutNames.Add(Status.Template);
+	}
+}
+
 void UStatusEffectComponent::AdvanceTime(float DeltaSeconds)
 {
 	if (DeltaSeconds <= 0.f)

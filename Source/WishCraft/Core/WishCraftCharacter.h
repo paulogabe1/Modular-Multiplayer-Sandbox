@@ -231,6 +231,17 @@ protected:
 	EElement LastShieldElement = EElement::None;
 
 	/**
+	 * One worn component per running status, by template name. Held by name rather than spawned once per tick,
+	 * because a looping system restarted every Tick reads as an effect that never stops.
+	 */
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UNiagaraComponent>> StatusVfx;
+
+	/** The same, for the ground ring a status draws when it covers a radius. */
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UNiagaraComponent>> StatusRadiusVfx;
+
+	/**
 	 * Last health value this machine saw. A hit is a decrease; OnRep_Health also fires for a respawn
 	 * refill and for the first replicated value, and neither should spawn an impact effect.
 	 */
@@ -240,11 +251,16 @@ protected:
 	void UpdateShieldAura();
 
 	/**
-	 * The cosmetics row's shield offset, re-based onto this character's lowest point: the root is the capsule
-	 * and its origin is the middle of the body, so dropping it by the collision half height puts zero exactly
-	 * on the ground the pawn stands on.
+	 * Wears one effect per running status. Polled from replicated status state for the same reason the shield is:
+	 * a status can end by running out of time, and nothing broadcasts that as an event every machine sees.
 	 */
-	FVector ShieldFeetOffset(const FVector& CosmeticsOffset) const;
+	void UpdateStatusVfx();
+
+	/**
+	 * The pawn's lowest point: the root is the capsule and a capsule's origin is the middle of the body, so the
+	 * ground the pawn stands on is exactly one collision half height below it.
+	 */
+	FVector ShieldFeetOffset() const;
 
 	/**
 	 * Runs the shield-aura check. The pools are replicated but fire no notification when they drain, and a

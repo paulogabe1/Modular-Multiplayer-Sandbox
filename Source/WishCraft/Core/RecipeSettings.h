@@ -111,6 +111,14 @@ public:
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
 	float OrbRadius = 250.f;
 
+	/**
+	 * Parameter every radius effect reads its size from, authored bare because QualifyParameterName() adds the User.
+	 * namespace. One name for all of them: the same radius system is worn by an Orb's ring, a shield's floor and a
+	 * status's, so the name cannot differ per effect. None writes no radius at all.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
+	FName RadiusParameter = TEXT("radius");
+
 	/** Reach of a Cone from its origin, in centimetres. */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
 	float ConeRange = 500.f;

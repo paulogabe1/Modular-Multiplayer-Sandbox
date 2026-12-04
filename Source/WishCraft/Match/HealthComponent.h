@@ -33,7 +33,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Health")
 	void ApplyDamage(float Amount, AActor* DamageInstigator, bool bIsHit = true);
 
-	/** True while OnHealthChanged is broadcasting the damage that was a real hit. */
+	/** True when the most recent damage was a hit rather than a status tick. */
 	UFUNCTION(BlueprintPure, Category = "Health")
 	bool WasLastDamageHit() const { return bLastDamageWasHit; }
 
@@ -57,7 +57,12 @@ protected:
 	UFUNCTION()
 	void OnRep_Health();
 
-	/** Set for the length of the OnHealthChanged broadcast, so a listener can tell a hit from a tick. */
+	/**
+	 * Whether the most recent damage was a hit rather than a status tick, left at that value so it can be replicated:
+	 * a client's OnHealthChanged comes from OnRep_Health, which knows only Health, so an unreplicated flag would keep
+	 * its default there and every burn tick would play hit feedback on the client.
+	 */
+	UPROPERTY(Replicated)
 	bool bLastDamageWasHit = true;
 
 	UPROPERTY()

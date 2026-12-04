@@ -506,6 +506,7 @@ void AWishCraftCharacter::Tick(float DeltaSeconds)
 
 	UpdateHitReaction(DeltaSeconds);
 	UpdateShieldAura();
+	UpdateStatusVfx();
 
 	// Visibility is applied here rather than in the effect runner: each machine hides its own pawn from
 	// the replicated alpha, so nothing is sent. The restore arrives the same way, when alpha goes back to 1.
@@ -516,17 +517,22 @@ void AWishCraftCharacter::Tick(float DeltaSeconds)
 	}
 }
 
-FVector AWishCraftCharacter::ShieldFeetOffset(const FVector& CosmeticsOffset) const
+FVector AWishCraftCharacter::ShieldFeetOffset() const
 {
 	// The root is the capsule, whose origin is mid-body, so the lowest point is half a collision height
 	// below it. Same call the blast ring uses to reach the floor.
-	return FVector(CosmeticsOffset.X, CosmeticsOffset.Y, CosmeticsOffset.Z - GetSimpleCollisionHalfHeight());
+	return FVector(0.f, 0.f, -GetSimpleCollisionHalfHeight());
 }
 
 void AWishCraftCharacter::UpdateShieldAura()
 {
+	// The shell an Absorb wears is the Absorb's own data now, not a delivery cosmetic: what a shield looks like
+	// belongs with the effect that makes one, so it is authored on the effect's row.
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	const UEffectDefinition* AbsorbDefinition = Rules ? Rules->FindEffect(EEffectType::Absorb) : nullptr;
 	const URecipeCosmeticsDataAsset* Cosmetics = URecipeSettings::GetCosmetics();
-	UNiagaraSystem* AuraSystem = Cosmetics ? Cosmetics->ShieldEffect : nullptr;
+
+	UNiagaraSystem* AuraSystem = AbsorbDefinition ? AbsorbDefinition->Effect : nullptr;
 	if (!Cosmetics || !AuraSystem || !StatusEffects)
 	{
 		return;
@@ -540,9 +546,9 @@ void AWishCraftCharacter::UpdateShieldAura()
 	{
 		// Never auto-destroyed: one component is worn for the whole match and switched on and off, since a
 		// shield can be recast a second after the last one drained. The shell stands on the character's
-		// lowest point; the row's offset is a nudge on top of that, so zero puts it on the floor.
+		// lowest point, which is the ground the pawn stands on.
 		ShieldAura = UNiagaraFunctionLibrary::SpawnSystemAttached(AuraSystem, GetRootComponent(), NAME_None,
-			ShieldFeetOffset(Cosmetics->ShieldOffset), FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset,
+			ShieldFeetOffset(), FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset,
 			/*bAutoDestroy*/ false);
 
 		if (ShieldAura)
@@ -560,7 +566,7 @@ void AWishCraftCharacter::UpdateShieldAura()
 
 	// Spawned once and then worn for the match, but the lowest point moves when the character crouches or
 	// is scaled, so the feet anchor is kept in step here. Written only when it differs.
-	const FVector DesiredOffset = ShieldFeetOffset(Cosmetics->ShieldOffset);
+	const FVector DesiredOffset = ShieldFeetOffset();
 	if (!ShieldAura->GetRelativeLocation().Equals(DesiredOffset, 0.1f))
 	{
 		ShieldAura->SetRelativeLocation(DesiredOffset);
@@ -569,16 +575,15 @@ void AWishCraftCharacter::UpdateShieldAura()
 	// The shield's element supplies both the colours and the parameter name they are written to, resolved
 	// once so the flat tint and the gradients cannot disagree about which parameter they paint.
 	const EElement ShieldElement = StatusEffects->GetShieldElement();
-	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
 	const UElementDefinition* Element = Rules ? Rules->FindElement(ShieldElement) : nullptr;
 
 	// A shield can be recast with another element while an older one still drains, so the colour is read
-	// from the newest pool rather than baked in at spawn. Pools with no element carry zero alpha and keep
-	// the authored ShieldColor.
+	// from the newest pool rather than baked in at spawn. A pool with no element carries zero alpha and keeps
+	// the cosmetics asset's fallback colour.
 	if (bShielded)
 	{
 		const FLinearColor Tint = StatusEffects->GetShieldColor();
-		const FLinearColor Applied = Tint.A > 0.f ? Tint : Cosmetics->ShieldColor;
+		const FLinearColor Applied = Tint.A > 0.f ? Tint : Cosmetics->FallbackColor;
 		const FElementColorParameter* Signature = Element ? Element->FindSignatureColor() : nullptr;
 		const FName Parameter = Signature
 			? UElementDefinition::QualifyParameterName(Signature->Parameter)
@@ -600,7 +605,7 @@ void AWishCraftCharacter::UpdateShieldAura()
 
 		// One call paints the whole element look - flat colours, materials and every gradient - so every
 		// emitter of the shell follows the element rather than the colours it was authored with.
-		URecipeCosmeticsDataAsset::ApplyElementLook(ShieldAura, Element, Cosmetics->ShieldColor);
+		URecipeCosmeticsDataAsset::ApplyElementLook(ShieldAura, Element, Cosmetics->FallbackColor);
 	}
 
 	if (bShielded)
@@ -610,6 +615,108 @@ void AWishCraftCharacter::UpdateShieldAura()
 	else if (!bShielded && ShieldAura->IsActive())
 	{
 		ShieldAura->Deactivate();
+	}
+}
+
+/**
+ * Deactivates and forgets every worn status effect whose status is no longer running.
+ *
+ * Deactivated rather than destroyed: the system stops emitting, plays out what it already has, and its own
+ * bAutoDestroy collects the component once the last particle dies, so a burn tapers off instead of vanishing.
+ */
+static void RetireEndedStatusVfx(TMap<FName, TObjectPtr<UNiagaraComponent>>& Worn, const TArray<FName>& Active)
+{
+	TArray<FName> Ended;
+	for (const TPair<FName, TObjectPtr<UNiagaraComponent>>& Pair : Worn)
+	{
+		if (!Active.Contains(Pair.Key))
+		{
+			Ended.Add(Pair.Key);
+		}
+	}
+
+	for (const FName& Template : Ended)
+	{
+		if (TObjectPtr<UNiagaraComponent>* Found = Worn.Find(Template))
+		{
+			if (UNiagaraComponent* Component = Found->Get())
+			{
+				Component->Deactivate();
+			}
+		}
+
+		Worn.Remove(Template);
+	}
+}
+
+void AWishCraftCharacter::UpdateStatusVfx()
+{
+	const URulesetDataAsset* Rules = URecipeSettings::GetRuleset();
+	if (!StatusEffects || !Rules)
+	{
+		return;
+	}
+
+	// Statuses are replicated state, so this runs off the same list on the server and on every client.
+	TArray<FName> Active;
+	StatusEffects->GetActiveStatusNames(Active);
+
+	// Retired before the wear pass, so a status that ended and was reapplied in the same Tick is not left bare.
+	RetireEndedStatusVfx(StatusVfx, Active);
+	RetireEndedStatusVfx(StatusRadiusVfx, Active);
+
+	// One component per status, spawned once and then worn: the map is what stops a looping system being
+	// restarted every Tick, which reads as a system that never stops rather than one that lasts the status.
+	for (const FName& Template : Active)
+	{
+		if (StatusVfx.Contains(Template))
+		{
+			continue;
+		}
+
+		const UStatusTemplate* Status = Rules->FindStatus(Template);
+		if (!Status || !Status->Effect)
+		{
+			continue;
+		}
+
+		if (UNiagaraComponent* Spawned = UNiagaraFunctionLibrary::SpawnSystemAttached(Status->Effect,
+			GetRootComponent(), NAME_None, FVector::ZeroVector, FRotator::ZeroRotator,
+			EAttachLocation::KeepRelativeOffset, /*bAutoDestroy*/ true))
+		{
+			StatusVfx.Add(Template, Spawned);
+		}
+	}
+
+	for (const FName& Template : Active)
+	{
+		if (StatusRadiusVfx.Contains(Template))
+		{
+			continue;
+		}
+
+		const UStatusTemplate* Status = Rules->FindStatus(Template);
+		if (!Status || !Status->RadiusEffect)
+		{
+			continue;
+		}
+
+		// On the ground the pawn stands on, not around its middle: a radius is an area, not a body.
+		if (UNiagaraComponent* Spawned = UNiagaraFunctionLibrary::SpawnSystemAttached(Status->RadiusEffect,
+			GetRootComponent(), NAME_None, ShieldFeetOffset(), FRotator::ZeroRotator,
+			EAttachLocation::KeepRelativeOffset, /*bAutoDestroy*/ true))
+		{
+			// The same universal name and size the Orb ring writes, so a status ring measures the same area an Orb
+			// covers rather than carrying a number of its own.
+			const URecipeSettings& Settings = URecipeSettings::Get();
+			const FName RadiusParameter = UElementDefinition::QualifyParameterName(Settings.RadiusParameter);
+			if (!RadiusParameter.IsNone())
+			{
+				Spawned->SetVariableFloat(RadiusParameter, Settings.OrbRadius);
+			}
+
+			StatusRadiusVfx.Add(Template, Spawned);
+		}
 	}
 }
 
@@ -625,12 +732,16 @@ void AWishCraftCharacter::HandleHealthChanged(float NewHealth, float MaxHealth)
 		return;
 	}
 
-	// A status tick damages through the same path, and its own context marks it as one, so a burning
-	// player flashes white and shakes but never staggers on every burn tick.
-	const bool bWasHit = !HealthComponent || HealthComponent->WasLastDamageHit();
+	// A status tick damages through this same path and marks itself as a tick, so a burning player takes no
+	// flash, no sound and no shake: a Burn ticking every 0.1s would otherwise fire hit feedback fifty times over
+	// its five seconds, and the camera would shake for the whole duration.
+	if (HealthComponent && !HealthComponent->WasLastDamageHit())
+	{
+		return;
+	}
 
 	// The server owns the hit and picks the clip; every machine plays what the multicast hands it.
-	if (HasAuthority() && bWasHit && NewHealth > 0.f && HitReactionAnimations.Num() > 0)
+	if (HasAuthority() && NewHealth > 0.f && HitReactionAnimations.Num() > 0)
 	{
 		MulticastHitReaction(FMath::RandRange(0, HitReactionAnimations.Num() - 1));
 	}

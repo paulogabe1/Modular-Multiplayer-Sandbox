@@ -252,7 +252,11 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 
 	// An Orb is a radius, and a radius nobody can see is a number in a data asset. The ring is drawn flat on the
 	// ground at the caster's feet for under a second, so it reads as a measurement rather than as scenery.
-	if (Shape == EShape::Orb && Cosmetics->ShapeRadiusEffect)
+	//
+	// The ring asset belongs to the Absorb effect, not to a delivery: the one ring is what shows both an Orb's reach
+	// and a shield's area, so it is authored once, next to the effect that has a radius.
+	const UEffectDefinition* AbsorbDefinition = Rules ? Rules->FindEffect(EEffectType::Absorb) : nullptr;
+	if (Shape == EShape::Orb && AbsorbDefinition && AbsorbDefinition->RadiusEffect)
 	{
 		FVector Ground = Location;
 		if (const AActor* Owner = GetOwner())
@@ -262,15 +266,17 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 		}
 
 		UNiagaraComponent* Ring = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World,
-			Cosmetics->ShapeRadiusEffect, Ground, FRotator::ZeroRotator, FVector(1.f), /*bAutoDestroy*/ true);
+			AbsorbDefinition->RadiusEffect, Ground, FRotator::ZeroRotator, FVector(1.f), /*bAutoDestroy*/ true);
 		if (Ring)
 		{
-			// The radius parameter name is the element's too, falling back to the element default when a recipe
-			// names an element the ruleset has no row for.
-			const FName RadiusParameter = Definition
-				? UElementDefinition::QualifyParameterName(Definition->ShapeRadiusParameter)
-				: UElementDefinition::DefaultShapeRadiusParameter();
-			Ring->SetVariableFloat(RadiusParameter, URecipeSettings::Get().OrbRadius);
+			// The size and the parameter it is written to are both delivery settings: how far an Orb reaches is
+			// balance, and every radius system reads its size from the one name.
+			const URecipeSettings& Settings = URecipeSettings::Get();
+			const FName RadiusParameter = UElementDefinition::QualifyParameterName(Settings.RadiusParameter);
+			if (!RadiusParameter.IsNone())
+			{
+				Ring->SetVariableFloat(RadiusParameter, Settings.OrbRadius);
+			}
 
 			// The ring wears the same element palette as the shield, so it goes through the same call rather than
 			// one tint of its own that half its emitters never read.
