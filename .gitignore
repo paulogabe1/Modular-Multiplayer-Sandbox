@@ -83,4 +83,6 @@ Docs/*
 
 Content/NiagaraExamples/*
 
+# Packaged game builds (any casing, wherever they land)
+Packaged/
 packaged/
