@@ -22,10 +22,42 @@ class AWishCraftGameState;
 class UAudioComponent;
 class USoundBase;
 class UNiagaraSystem;
+class UMaterialInterface;
 class UCameraShakeBase;
 class UAnimSequence;
+class UAnimSequenceBase;
+class UFont;
+class UTextureRenderTarget2D;
+class UWorldLabelWidget;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
+
+/**
+ * One animation plus the settings it plays with. Every entry carries its own blend in and out, play
+ * rate and loop count, so a clip can be re-timed from the Blueprint without touching code.
+ */
+USTRUCT(BlueprintType)
+struct FWishCraftAnimationPlayback
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Animation")
+	TObjectPtr<UAnimSequenceBase> Animation;
+
+	/** Seconds to blend from the pose underneath into this clip. */
+	UPROPERTY(EditAnywhere, Category = "Animation", meta = (ClampMin = "0.0"))
+	float BlendIn = 0.1f;
+
+	/** Seconds to blend back out to the pose underneath once the clip ends. */
+	UPROPERTY(EditAnywhere, Category = "Animation", meta = (ClampMin = "0.0"))
+	float BlendOut = 0.15f;
+
+	UPROPERTY(EditAnywhere, Category = "Animation", meta = (ClampMin = "0.0"))
+	float PlayRate = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Animation", meta = (ClampMin = "1"))
+	int32 LoopCount = 1;
+};
 
 /** Player-controllable third person character: recipe ability, statuses, health, camera, input. */
 UCLASS(abstract)
@@ -102,7 +134,13 @@ public:
 	UFUNCTION(BlueprintCallable, Exec, Category="Camera")
 	void ToggleSharedCamera();
 
-	/** True while the shared framing camera owns the view on THIS machine. Mirrors the local preference. */
+	/**
+	 * Re-points this machine's view after something outside the pawn changed which camera is allowed (the roster).
+	 * Retries until the shared camera actor has replicated in, the same way possession does.
+	 */
+	void RefreshCamera();
+
+	/** True while the shared framing camera owns the view on THIS machine: the preference, and exactly two players. */
 	UPROPERTY(BlueprintReadOnly, Category="Camera")
 	bool bUsingSharedCamera = true;
 
@@ -113,6 +151,12 @@ public:
 	/** True while the invisibility ability is running, on the server and on every client. */
 	UFUNCTION(BlueprintPure, Category="Ability")
 	bool IsInvisible() const { return bInvisible; }
+
+	/**
+	 * Plays this machine's copy of a cast clip through the AnimBP's upper-body slot, and holds the body on
+	 * FacingYaw for as long as the clip runs, so the animation and the shot never point different ways.
+	 */
+	void PlayCastAnimation(EDelivery Delivery, float FacingYaw, EElement Element = EElement::None);
 
 	/** Viewer-side hook. The ability components are derived from a loadout that only replicates to its
 	 *  owner, so a machine that does not own this character has no ability component to notify. */
@@ -184,7 +228,7 @@ protected:
 	 * Played through the AnimBP's slot rather than single-node, so locomotion carries on underneath.
 	 */
 	UPROPERTY(EditAnywhere, Category = "Feedback")
-	TArray<TObjectPtr<UAnimSequence>> HitReactionAnimations;
+	TArray<FWishCraftAnimationPlayback> HitReactionAnimations;
 
 	/** Plays a hit reaction on every machine. The server owns the hit and picks the clip. */
 	UFUNCTION(NetMulticast, Unreliable)
@@ -196,6 +240,35 @@ protected:
 	/** AnimBP slot the flinch plays through. ABP_Unarmed carries DefaultSlot between its states and the pose. */
 	UPROPERTY(EditAnywhere, Category = "Feedback")
 	FName HitReactionSlot = TEXT("DefaultSlot");
+
+	/**
+	 * The body's half of a cast, one clip per delivery that throws something and one for the recipes that land
+	 * on the caster. Cosmetic only: the outcome is already decided on the server before this plays.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	FWishCraftAnimationPlayback ProjectileCastAnimation;
+
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	FWishCraftAnimationPlayback SelfCastAnimation;
+
+	/**
+	 * AnimBP slot the cast plays through. ABP_Unarmed layers 'UpperBody' over spine_01, so a cast moves the
+	 * torso and both arms and leaves the legs to locomotion.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	FName CastSlot = TEXT("UpperBody");
+
+	/** Turns the body onto Yaw and keeps it there for Duration, with movement-facing taken off the yaw. */
+	void BeginCastFacing(float Yaw, float Duration);
+
+	/** Counts the hold down on Tick and hands the yaw back to movement-facing when the clip ends. */
+	void UpdateCastFacing(float DeltaSeconds);
+
+	/** Seconds left holding the body on the cast's aim. Zero or less means movement-facing owns the yaw again. */
+	float CastFacingRemaining = 0.f;
+
+	/** Yaw held for the rest of the cast. Only meaningful while CastFacingRemaining is above zero. */
+	float CastFacingYaw = 0.f;
 
 	/** Seconds left on the flinch. Zero or less means another one may start. */
 	float HitReactionRemaining = 0.f;
@@ -218,6 +291,141 @@ protected:
 	float HitShakeScale = 0.6f;
 
 	/**
+	 * The amount a hit took, drawn where it landed. Played on every machine, worked out per machine from the health
+	 * delta the health change already reports: no extra RPC, and a status tick reports its damage too.
+	 */
+	void ShowDamageNumber(float Amount);
+
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	FLinearColor DamageNumberColor = FLinearColor(1.f, 0.82f, 0.3f, 1.f);
+
+	/** Colour the amount reaches once it is at or above DamageNumberHeavyAmount, so a big hit reads redder. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	FLinearColor DamageNumberHeavyColor = FLinearColor(0.85f, 0.05f, 0.02f, 1.f);
+
+	/** The amount that fully reaches DamageNumberHeavyColor. Anything smaller leans on DamageNumberColor. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberHeavyAmount = 40.f;
+
+	/** How far above the capsule's top the amount sits. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberHeightOffset = 30.f;
+
+	/**
+	 * Widget the amount is drawn with. Its SetPose is driven every Tick, which is what turns a spawned label into
+	 * one that pops in, tilts and fades. Drawn by Slate at the screen's own resolution rather than painted into a
+	 * texture, which is what keeps the number sharp; the font and its size live in the widget blueprint. Empty
+	 * falls back to Project Settings > Game > WishCraft Recipes > World Label Class.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
+	TSubclassOf<UWorldLabelWidget> DamageNumberLabelClass;
+
+	/** Scale a fresh number appears at, growing to 1 over DamageNumberAppearSeconds. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberAppearScale = 0.65f;
+
+	/** How long that grow takes. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberAppearSeconds = 0.12f;
+
+	/** Seconds without a new amount before the number settles: a slight grow and a tilt. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberSettleDelay = 0.5f;
+
+	/** How long the settle takes from there. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberSettleSeconds = 0.25f;
+
+	/** What the settle grows the number to, as a multiple of full size. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberSettleScale = 1.15f;
+
+	/** Degrees the settle tilts the number by. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberSettleTilt = 15.f;
+
+	/** Seconds without a new amount before the number starts to fade. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberLifetime = 2.f;
+
+	/** How long the fade takes. The number is gone when it ends. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float DamageNumberFadeSeconds = 0.2f;
+
+	/** The label the amount is shown on, held from the first amount until the fade ends. */
+	UPROPERTY(Transient)
+	TObjectPtr<UWorldLabelWidget> DamageNumberLabel;
+
+	/** Everything the live number has added up to. */
+	float DamageNumberTotal = 0.f;
+
+	/** Seconds since the last amount was added. Drives the settle and the fade. */
+	float DamageNumberSinceHit = 0.f;
+
+	/** Seconds the live number has been up, for the scale it appears with. */
+	float DamageNumberAge = 0.f;
+
+	/** Where the live number was born, pinned at the first amount so it does not follow the pawn. */
+	FVector DamageNumberOrigin = FVector::ZeroVector;
+
+	/** Pops a fresh number in, settles it once the amounts stop, and retires it when the fade ends. */
+	void UpdateDamageNumber(float DeltaSeconds);
+
+	/**
+	 * Body and name colours, picked by roster position so every screen agrees on which body is which player. Wrapped
+	 * by modulo, so a third player reuses the first colour. Empty leaves the body untinted and the name white.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Readability")
+	TArray<FLinearColor> PlayerTintColors;
+
+	/** Vector parameter the body's materials recolour themselves with. The mannequin's own is "Paint Tint". */
+	UPROPERTY(EditDefaultsOnly, Category = "Readability")
+	FName PlayerTintParameter = TEXT("Paint Tint");
+
+	/** How far above the capsule's top the name hangs. Above the damage number, so the two never sit on each other. */
+	UPROPERTY(EditAnywhere, Category = "Readability")
+	float NameplateHeightOffset = 75.f;
+
+	/**
+	 * Name size as a multiple of the size the label widget authors. The name and the damage number share one widget,
+	 * so this is what makes the name the quieter of the two.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Readability")
+	float NameplateScale = 0.6f;
+
+	/**
+	 * Tints this player's body and puts their name above them. Retried every Tick until the roster knows which player
+	 * this is: a client's remote pawn has no PlayerState on its first frames, and the roster order is what stops the
+	 * two bodies swapping colours between screens.
+	 */
+	void ApplyPlayerIdentity();
+
+	/** Keeps the name over the pawn. A label stays where it was spawned unless it is moved. */
+	void UpdateNameplate();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWorldLabelWidget> NameplateLabel;
+
+	/** Set once the tint and the name are up, so the per-frame retry stops looking. */
+	bool bIdentityApplied = false;
+
+	/**
+	 * Brief flash over the whole body when a hit lands. The overlay pass is used rather than swapping the body's
+	 * material, so nothing has to be cached and put back and an interrupted flash cannot leave the wrong one on.
+	 */
+	void BeginHitFlash();
+	void EndHitFlash();
+
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
+	TObjectPtr<UMaterialInterface> HitFlashMaterial;
+
+	/** How long the flash stays on. Short enough to read as an impact, not as a state. */
+	UPROPERTY(EditAnywhere, Category = "Feedback")
+	float HitFlashSeconds = 0.12f;
+
+	FTimerHandle HitFlashTimer;
+
+	/**
 	 * The absorb aura, created on demand and retired when the last pool drains. Held here rather than spawned
 	 * per cast because a shield outlives the cast.
 	 */
@@ -229,6 +437,9 @@ protected:
 
 	/** Element ShieldAura was last painted with, so a recast repaints and an idle Tick does not. */
 	EElement LastShieldElement = EElement::None;
+
+	/** Whether the last shield poll saw a live pool, so raising one plays its sound exactly once. */
+	bool bShieldWasUp = false;
 
 	/**
 	 * One worn component per running status, by template name. Held by name rather than spawned once per tick,
@@ -270,6 +481,13 @@ protected:
 
 	/** Binds the death broadcast on the server */
 	virtual void BeginPlay() override;
+
+	/**
+	 * Retires a label this pawn still owns. A label is added to the viewport with the player controller as its outer,
+	 * so it does not go away with the pawn: a number still up when the corpse is destroyed would hold its last pose
+	 * for good, because the timeline that fades and removes it is this pawn's own tick.
+	 */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/**
 	 * Possession lands after BeginPlay on the server and through a replicated property on a client, so this is

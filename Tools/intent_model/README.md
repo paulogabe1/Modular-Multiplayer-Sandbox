@@ -24,6 +24,16 @@
 >
 > `Docs/ProjectGuide.md`, cited by older notes in this file, never existed. `Docs/BuildJournal.md` is
 > the reference that was meant.
+>
+> **Running it.** The game starts the service itself through `run_service.bat`, which uses the project
+> `.venv`, then a `.venv` beside the script, then `py -3.12`, then `python` on the PATH, and logs to
+> `Saved\intent_service.log` (project) or `logs\intent_service.log` beside the script. A packaged build
+> carries this folder's runtime set next to its executable (`WishCraft.Build.cs`, `RuntimeDependencies`):
+> `serve.py` and the eight modules it imports (`clauses`, `exclusion`, `schema`, `train`,
+> `train_recipes`, `recipe_schema`, `generate_dataset`, `dataset_audit`), `catalogue.json`,
+> `recipe_labels.json`, `model.pt`, `model_recipes.pt`, `requirements.txt` and `run_service.bat`.
+> Anything else in this folder is training or measurement and does not ship. Python does not ship
+> either: the host needs Python 3.12 with `requirements.txt` installed.
 
 A small, purpose-trained model that turns a free-text rule into **ability names plus
 parameter buckets**. It is not a language model bolted on for novelty: it exists because

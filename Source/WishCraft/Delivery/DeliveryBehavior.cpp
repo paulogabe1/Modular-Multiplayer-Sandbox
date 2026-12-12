@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Core/RecipeSettings.h"
 #include "Core/WishCraftCharacter.h"
+#include "Core/WishCraftGameState.h"
 #include "Core/WishCraftPlayerController.h"
 
 namespace
@@ -21,14 +22,19 @@ namespace
 	 *
 	 * The view target cannot answer this on the server: a client's controller is non-local there, so
 	 * ApplyPreferredCamera skips it and its view target stays the pawn. The replicated preference is the
-	 * record of which camera that player is actually looking through.
+	 * record of which camera that player wants; the roster decides whether that camera is allowed at all
+	 * (exactly two players), the same rule ApplyPreferredCamera applies to the screen.
 	 */
 	bool UsesSharedCameraForDelivery(const APawn* Caster)
 	{
 		const AWishCraftPlayerController* PlayerController =
 			Caster ? Cast<AWishCraftPlayerController>(Caster->GetController()) : nullptr;
 
-		return PlayerController && PlayerController->bPrefersSharedCamera;
+		const AWishCraftGameState* WishGameState =
+			Caster && Caster->GetWorld() ? Caster->GetWorld()->GetGameState<AWishCraftGameState>() : nullptr;
+
+		return PlayerController && PlayerController->bPrefersSharedCamera
+			&& WishGameState && WishGameState->IsSharedCameraAvailable();
 	}
 
 	/** The other player pawn in the match - what a shared-camera shot should lock onto. */

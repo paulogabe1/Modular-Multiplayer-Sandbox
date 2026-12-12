@@ -27,7 +27,8 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Sound/SoundBase.h"
-#include "VFX/TextVfx.h"
+#include "UI/WorldLabelWidget.h"
+#include "Core/RecipeSettings.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 namespace
@@ -255,6 +256,12 @@ namespace
 
 	/** How far above the pawn's origin a typed string is shown, in centimetres. */
 	constexpr float TextVfxHeightOffset = 110.f;
+
+	/** How long a typed string stays on screen, in seconds. A label has no motion of its own to retire it. */
+	constexpr float TextVfxSeconds = 2.f;
+
+	/** How much of that tail is spent dimming, so the string goes out instead of blinking off. */
+	constexpr float TextVfxFadeSeconds = 0.2f;
 }
 
 AWishCraftPlayerController::AWishCraftPlayerController()
@@ -291,6 +298,18 @@ void AWishCraftPlayerController::ServerRestartMatch_Implementation()
 void AWishCraftPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// The ability HUD sits under the score and the end screen. Created for every local player and left up for
+	// the whole match: it is the only place a cooldown or a running status is visible.
+	if (IsLocalPlayerController() && HUDWidgetClass && !HUDWidget)
+	{
+		HUDWidget = CreateWidget<UUserWidget>(this, HUDWidgetClass);
+
+		if (HUDWidget)
+		{
+			HUDWidget->AddToPlayerScreen(0);
+		}
+	}
 
 	// Every local player shows the score, host and client alike; the widget reads the GameState itself.
 	if (IsLocalPlayerController() && ScoreWidgetClass && !ScoreWidget)
@@ -495,6 +514,10 @@ void AWishCraftPlayerController::OnRecipeResponse(FHttpRequestPtr Request, FHttp
 	LastComposedConfidence = Confidence;
 	bHasLastComposed = true;
 
+	// Set here rather than at the verdict broadcast, because this is the only place that knows a model answer
+	// exists: the refusal paths below still answered from the model and are worth correcting.
+	bLastResolutionFromModel = true;
+
 	UE_LOG(LogSandbox, Log, TEXT("Composed \"%s\" => %s (%.4f)"), *RuleText, *Recipe.ToString(), Confidence);
 
 	UAbilityLoadoutManager* Manager = GetLoadoutManager();
@@ -517,6 +540,9 @@ void AWishCraftPlayerController::OnRecipeResponse(FHttpRequestPtr Request, FHttp
 
 void AWishCraftPlayerController::ApplyKeywordFallback(const FString& RuleText, const FString& Reason)
 {
+	// Answered from the phrase book, not the model, so there is nothing here for a verdict to be about.
+	bLastResolutionFromModel = false;
+
 	UE_LOG(LogSandbox, Warning, TEXT("Composition fallback: %s"), *Reason);
 
 	// The phrase book is the layer under the model: a sentence a row already names needs no composition, and
@@ -696,10 +722,11 @@ void AWishCraftPlayerController::TextVFX(const FString& Text)
 		+ MyPawn->GetActorForwardVector() * TextVfxForwardOffset
 		+ FVector(0.f, 0.f, TextVfxHeightOffset);
 
-	if (!UTextVfxStatics::SpawnText(World, Text, Origin, FLinearColor::White))
+	if (!UWorldLabelWidget::Spawn(World, URecipeSettings::GetWorldLabelClass(), Origin, FText::FromString(Text),
+		FLinearColor::White, TextVfxSeconds, TextVfxFadeSeconds))
 	{
-		UE_LOG(LogSandbox, Warning, TEXT("TextVFX could not spawn: no text effect "
-			"(Project Settings > Game > WishCraft Recipes > Text Effect)."));
+		UE_LOG(LogSandbox, Warning, TEXT("TextVFX could not spawn: no world label class "
+			"(Project Settings > Game > WishCraft Recipes > World Label Class)."));
 	}
 }
 

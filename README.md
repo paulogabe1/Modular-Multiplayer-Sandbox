@@ -33,8 +33,16 @@ Every ability is checked against limits set in the game's data, so a typed rule 
 | --- | --- |
 | `1` `2` `3` | Cast the ability in that slot |
 | `Tab` | Open the rule panel |
-| `F3` | Toggle the shared framing camera |
+| `F3` | Toggle the shared framing camera (two-player matches only) |
+| `Esc` | Pause menu: Resume, Options, Leave Match. Closes an open Options panel first |
 | `WASD` / mouse | Move / look |
+
+The shared framing camera frames both duelists, so it only takes over the view when exactly two players are in the
+match. With one player, or more than two, every screen uses the third-person follow camera, and aiming follows that
+camera too.
+
+The pause menu freezes the game only when you are playing alone. In an online match it is an overlay and the match
+keeps running.
 
 ## Running it
 
@@ -48,10 +56,44 @@ Every ability is checked against limits set in the game's data, so a typed rule 
    uv pip install -r Tools\intent_model\requirements.txt
    ```
 
-3. Play. The game starts the service itself (`Tools/intent_model/run_service.bat`), or you can run that file by hand.
-   It listens on `127.0.0.1:8077`.
+3. Play. The title menu offers Start Game, Options and Exit, and starts loading the model in the background (the
+   small indicator in the corner). Start Game opens the Host / Join panel. After you host or join, a loading screen
+   shows one tip at a time (a new one every 2 seconds) above a progress bar, and the match starts as soon as the model
+   is ready. The game starts the service itself (`Tools/intent_model/run_service.bat`), or you can run that file by
+   hand. It listens on `127.0.0.1:8077`.
 
-If the service is not running, typed rules fall back to a built-in phrase book of common abilities, so the game still works.
+If the service is not running, typed rules fall back to a built-in phrase book of common abilities, so the game still
+works. When the launcher file is missing altogether, the Host / Join panel says "Model not active - using the
+fallback."
+
+### Packaged build
+
+Package from **Platforms > Windows > Package Project**. The packaging settings are already in `Config/DefaultGame.ini`:
+Shipping configuration, cooking `Lvl_FrontEnd`, `Lvl_ThirdPerson`, `Lvl_Arena` and `Lvl_ArenaDressed`.
+
+The sentence service ships with the build. `WishCraft.Build.cs` copies the files it needs at runtime (the Python
+modules `serve.py` imports, `catalogue.json`, `recipe_labels.json`, `model.pt`, `model_recipes.pt`, `requirements.txt`
+and `run_service.bat`) to `WishCraft/Binaries/Win64/Tools/intent_model/` inside the package, next to the executable,
+which is where a packaged build looks for it. Training data and old checkpoints are left out.
+
+Python does not ship. The machine that **hosts** needs Python 3.12 with the packages in `requirements.txt` (only the
+host needs it, because only the host can type rules). `run_service.bat` uses the first of these it finds:
+
+1. the project's `.venv` (when run from the project),
+2. a `.venv` next to `run_service.bat`,
+3. Python 3.12 through the `py` launcher,
+4. `python` on the PATH.
+
+The simplest setup is a `.venv` inside the shipped folder:
+
+```
+cd <package>\Windows\WishCraft\Binaries\Win64\Tools\intent_model
+uv venv --python 3.12 .venv
+uv pip install -r requirements.txt
+```
+
+In a package the service logs to `logs\intent_service.log` in that folder. Without a working Python, the build still
+plays and typed rules fall back to the phrase book once the 30 second startup wait runs out.
 
 ## How sentences become abilities
 
@@ -63,4 +105,6 @@ anything outside the allowed ranges.
 
 - Melee and placed (trap-style) abilities exist as options but have no behaviour yet.
 - The HUD has no cooldown display.
-- Targeting assumes exactly two players.
+- The shared camera and its lock-on aim need exactly two players; any other count uses the third-person camera.
+- On the title screen, `Esc` does not close the Options panel; use its Back button.
+- The Options panel is a placeholder with a Back button and no settings yet.

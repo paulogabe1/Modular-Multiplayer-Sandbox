@@ -16,6 +16,8 @@ class URulesetDataAsset;
 class UFont;
 class UNiagaraSystem;
 class UMaterialInterface;
+class USoundBase;
+class UWorldLabelWidget;
 
 UCLASS(config = Game, defaultconfig, meta = (DisplayName = "WishCraft Recipes"))
 class URecipeSettings : public UDeveloperSettings
@@ -66,6 +68,30 @@ public:
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Text",
 		meta = (AllowedClasses = "/Script/Engine.Font"))
 	TSoftObjectPtr<UFont> TextFont;
+
+	/**
+	 * Widget every runtime label is drawn with: a damage number, an ability name and a typed message all use the
+	 * one class. A screen-space widget is rasterised by Slate at the screen's own resolution, which is what keeps
+	 * text sharp; the font, its size and its outline are authored in the widget blueprint, not here.
+	 *
+	 * Empty shows no runtime text at all, so a missing value reads as nothing happening rather than as a fallback.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Text",
+		meta = (AllowedClasses = "/Script/WishCraft.WorldLabelWidget"))
+	TSoftClassPtr<UWorldLabelWidget> WorldLabelClass;
+
+	/**
+	 * Quiet music bed every machine starts as the match begins. Here rather than on a level actor so a bed can
+	 * be swapped from project settings, and so a match that reloads a level does not start a second copy.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Audio",
+		meta = (AllowedClasses = "/Script/Engine.SoundBase"))
+	TSoftObjectPtr<USoundBase> MusicBed;
+
+	/** How loud that bed sits. Low on purpose: it is a floor under the effects, not a track. */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Audio",
+		meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float MusicBedVolume = 0.3f;
 
 	/**
 	 * Base material for the per-spawn text instance: its TextTexture parameter receives the painted string, and
@@ -171,6 +197,15 @@ public:
 
 	/** Resolved text font. Never null once the engine is up: an unset value falls back to the large font. */
 	static UFont* GetTextFont();
+
+	/** Resolved label widget class. Null when unset or unloadable: no runtime text is then shown. */
+	static TSubclassOf<UWorldLabelWidget> GetWorldLabelClass();
+
+	/** Resolved music bed. Null when unset or unloadable: the match then plays without one. */
+	static USoundBase* GetMusicBed();
+
+	/** Volume the bed is started at. Authored beside the bed so the two cannot drift apart. */
+	static float GetMusicBedVolume();
 
 	/** Resolved text material. Null when unset or unloadable: no text can then be shown. */
 	static UMaterialInterface* GetTextMaterial();

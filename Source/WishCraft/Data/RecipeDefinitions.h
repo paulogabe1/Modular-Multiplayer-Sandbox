@@ -128,6 +128,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
 	TObjectPtr<USoundBase> CastSound;
 
+	/**
+	 * Played where a recipe of this element lands. The element decides it rather than the delivery, because
+	 * fire and water arriving the same way still land differently; a delivery with no element sound falls back
+	 * to its own row.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
+	TObjectPtr<USoundBase> ImpactSound;
+
+	/** Played once when an Absorb of this element goes up on the caster. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
+	TObjectPtr<USoundBase> ShieldSound;
+
 	/** Section 5.7 element interactions. Carried but unpopulated: interactions are post-prototype. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Element")
 	TArray<FName> InteractionTags;

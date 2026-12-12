@@ -4,12 +4,15 @@
 
 #include "Abilities/AbilityLoadoutManager.h"
 #include "Abilities/AbilityRecipeDataAsset.h"
+#include "Components/AudioComponent.h"
 #include "Core/RecipeSettings.h"
 #include "Core/WishCraft.h"
+#include "Core/WishCraftCharacter.h"
 #include "Core/WishCraftPlayerController.h"
 #include "Data/RulesetDataAsset.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerState.h"
+#include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 
@@ -26,6 +29,7 @@ void AWishCraftGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AWishCraftGameState, Ruleset);
+	DOREPLIFETIME(AWishCraftGameState, bRulesetPublished);
 	DOREPLIFETIME(AWishCraftGameState, Scores);
 	DOREPLIFETIME(AWishCraftGameState, MaxRounds);
 	DOREPLIFETIME(AWishCraftGameState, bMatchOver);
@@ -35,6 +39,19 @@ void AWishCraftGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 void AWishCraftGameState::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// The bed is started here rather than on the GameMode, which exists on the server alone: a GameState is on
+	// every machine, so each client hears its own copy and the server does not have to send one.
+	if (USoundBase* Bed = URecipeSettings::GetMusicBed())
+	{
+		UAudioComponent* Started = UGameplayStatics::SpawnSound2D(this, Bed, URecipeSettings::GetMusicBedVolume());
+		if (Started)
+		{
+			// UI sound: no attenuation and no spatialisation, so it sits the same wherever the player looks.
+			Started->SetUISound(true);
+			MusicBedComponent = Started;
+		}
+	}
 
 	if (!HasAuthority() || Ruleset.Num() > 0)
 	{
@@ -87,6 +104,10 @@ void AWishCraftGameState::ServerSetRuleset(const TArray<FAbilityRecipe>& InRecip
 
 	Ruleset = InRecipes;
 
+	// Emptiness is not information on the wire: a client's Ruleset starts empty, so "no abilities" and "nothing
+	// published yet" look identical. This flag is what tells a late joiner which one it is looking at.
+	bRulesetPublished = true;
+
 	// The server never receives its own replication callback, so drive it manually here.
 	OnRep_Ruleset();
 }
@@ -96,6 +117,13 @@ void AWishCraftGameState::OnRep_Ruleset()
 	UE_LOG(LogRecipe, Log, TEXT("Ruleset replicated: %s"),
 	       *FString::JoinBy(Ruleset, TEXT(", "), [](const FAbilityRecipe& Recipe) { return Recipe.ToString(); }));
 
+	BroadcastRulesetChanged();
+}
+
+void AWishCraftGameState::OnRep_RulesetPublished()
+{
+	// The array itself may not have changed on the wire - empty is what a client starts with - so this callback is
+	// what tells a machine that joined after a clear that the match does have rules, and has none of them.
 	BroadcastRulesetChanged();
 }
 
@@ -320,6 +348,8 @@ void AWishCraftGameState::AddPlayerState(APlayerState* PlayerState)
 {
 	Super::AddPlayerState(PlayerState);
 
+	RefreshLocalCameras();
+
 	// The board is driven by the roster, so joining is a change. A remote PlayerState arrives without
 	// its name - that replicates a moment later - hence the second broadcast.
 	OnMatchStateChanged.Broadcast();
@@ -339,7 +369,40 @@ void AWishCraftGameState::RemovePlayerState(APlayerState* PlayerState)
 {
 	Super::RemovePlayerState(PlayerState);
 
+	RefreshLocalCameras();
+
 	OnMatchStateChanged.Broadcast();
+}
+
+bool AWishCraftGameState::IsSharedCameraAvailable() const
+{
+	// The framing camera is a two-player shot. A solo session, or a third player, gets the follow camera instead.
+	return PlayerArray.Num() == 2;
+}
+
+void AWishCraftGameState::RefreshLocalCameras()
+{
+	UWorld* World = GetWorld();
+	if (!World || World->bIsTearingDown)
+	{
+		return;
+	}
+
+	// AddPlayerState and RemovePlayerState run on every machine (a client's when a PlayerState replicates in or
+	// out), so each screen re-checks its own view without anything extra being sent.
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PlayerController = It->Get();
+		if (!PlayerController || !PlayerController->IsLocalController())
+		{
+			continue;
+		}
+
+		if (AWishCraftCharacter* Character = Cast<AWishCraftCharacter>(PlayerController->GetPawn()))
+		{
+			Character->RefreshCamera();
+		}
+	}
 }
 
 void AWishCraftGameState::OnRep_MatchState()

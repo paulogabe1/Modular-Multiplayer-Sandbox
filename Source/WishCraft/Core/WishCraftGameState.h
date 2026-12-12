@@ -8,6 +8,7 @@
 #include "WishCraftGameState.generated.h"
 
 class APlayerState;
+class UAudioComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FMatchStateChanged);
 
@@ -50,6 +51,16 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_Ruleset, BlueprintReadOnly, Category = "Rules")
 	TArray<FAbilityRecipe> Ruleset;
 
+	/**
+	 * True once a ruleset has been published, even an empty one.
+	 *
+	 * Ruleset alone cannot say this: "no abilities" and "the match has not decided yet" are the same empty array.
+	 * Replicated so a player who joins or respawns after the kit was cleared keeps an empty kit instead of falling
+	 * back to the seed recipe their pawn was born with.
+	 */
+	UPROPERTY(ReplicatedUsing = OnRep_RulesetPublished, BlueprintReadOnly, Category = "Rules")
+	bool bRulesetPublished = false;
+
 	/** Kill tally for the match. Owned here for the same reason as the ruleset: the GameMode cannot reach a client. */
 	UPROPERTY(ReplicatedUsing = OnRep_MatchState, BlueprintReadOnly, Category = "Match")
 	TArray<FMatchScore> Scores;
@@ -82,6 +93,9 @@ public:
 	/** Kills credited to Player; 0 when they have not scored yet. */
 	UFUNCTION(BlueprintPure, Category = "Match")
 	int32 GetKills(APlayerState* Player) const;
+
+	/** Index of Player in the ordered roster, INDEX_NONE when they are not in it. The inverse of GetPlayerLabel. */
+	int32 IndexOfPlayer(const APlayerState* Player) const;
 
 	/** "Player 1" for the player at Index. Positional, so both screens number the players the same way. */
 	UFUNCTION(BlueprintPure, Category = "Match")
@@ -117,6 +131,13 @@ public:
 	/** Re-derives every player's ability components from the current ruleset. */
 	void BroadcastRulesetChanged();
 
+	/**
+	 * True when the shared framing camera may own a view: it frames the midpoint of two duelists, so with one
+	 * player or more than two it has nothing sensible to look at and every screen falls back to the third-person
+	 * camera. Read from the replicated roster, so the server (which resolves aim) and each client agree.
+	 */
+	bool IsSharedCameraAvailable() const;
+
 	/** The board reads the roster, so a player joining or leaving changes what it shows. */
 	virtual void AddPlayerState(APlayerState* PlayerState) override;
 
@@ -131,6 +152,13 @@ protected:
 	UFUNCTION()
 	void OnRep_Ruleset();
 
+	/**
+	 * Fired when the published flag arrives, which an empty ruleset never does on its own: a client's array starts
+	 * empty, so only this can tell it the match has rules and has none.
+	 */
+	UFUNCTION()
+	void OnRep_RulesetPublished();
+
 	UFUNCTION()
 	void OnRep_MatchState();
 
@@ -140,6 +168,10 @@ protected:
 	/** The roster in a fixed order, so both screens number the players identically. */
 	void GetOrderedPlayers(TArray<APlayerState*>& OutPlayers) const;
 
-	/** Index of Player in the ordered roster, INDEX_NONE when they are not in it. */
-	int32 IndexOfPlayer(const APlayerState* Player) const;
+	/** Re-points every local player's camera after the roster changed, since that can switch the shared camera on or off. */
+	void RefreshLocalCameras();
+
+	/** The bed this machine is playing. One per GameState, so a level reload does not stack a second copy. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> MusicBedComponent;
 };

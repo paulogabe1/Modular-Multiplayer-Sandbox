@@ -97,6 +97,25 @@ void URecipeServiceSubsystem::StopService()
 	ShutdownService();
 }
 
+bool URecipeServiceSubsystem::IsServiceAvailable() const
+{
+	if (bServiceReady)
+	{
+		return true;
+	}
+
+	const FString Configured = URecipeSettings::Get().RecipeServiceExecutable;
+	if (Configured.IsEmpty())
+	{
+		return false;
+	}
+
+	// cmd.exe accepts any path, so a launcher missing next to the executable still starts a process and reports a valid
+	// handle. Only the file check tells "starts in a moment" apart from "was never shipped", which is a package without
+	// Tools. Measured from the same base dir LaunchService uses, so both agree.
+	return FPaths::FileExists(RecipeServiceResolvePath(Configured));
+}
+
 void URecipeServiceSubsystem::QueryHealth()
 {
 	if (HealthURL.IsEmpty() || bHealthInFlight)

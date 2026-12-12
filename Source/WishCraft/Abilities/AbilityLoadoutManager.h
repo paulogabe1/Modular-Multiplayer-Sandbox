@@ -54,6 +54,16 @@ public:
 	FString GetLoadoutSummary() const;
 
 	/**
+	 * One card's worth of words for a single recipe: "Fire, Projectile, Damage 15, Burn 5s".
+	 *
+	 * The rule panel prints this the moment a phrase has been parsed, so what the sentence was read as is
+	 * something the viewer can see rather than infer. Here for the same reason as the summary above: the wording
+	 * follows FAbilityRecipe, and a Blueprint cannot call a plain C++ method.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Loadout")
+	static FString DescribeRecipe(const FAbilityRecipe& Recipe);
+
+	/**
 	 * Server only: clamp every effect against the ruleset, validate the loadout, then publish it.
 	 * Fills OutError with plain English on rejection.
 	 */
@@ -78,6 +88,22 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Loadout")
 	bool ServerAddComposedRecipe(const FAbilityRecipe& Recipe, FString& OutError);
+
+	/**
+	 * Server only: empties this player's kit, match-wide, without restarting anything.
+	 *
+	 * An empty kit is a legal ruleset, so this is published the way any other change is: every machine hears that
+	 * the abilities are gone rather than that nothing has been decided yet.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Loadout")
+	bool ServerClearLoadout(FString& OutError);
+
+	/**
+	 * Server only: restores the kit the match started with, from the same two sources the GameState seeds from -
+	 * the ruleset's authored Default Loadout, then the single recipe in project settings.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Loadout")
+	bool ServerRestoreDefaultLoadout(FString& OutError);
 
 	/** Client entry point; routes to the server. */
 	UFUNCTION(BlueprintCallable, Category = "Loadout")
@@ -124,4 +150,10 @@ protected:
 	 * False means Loadout is still the authored seed, so the next phrase replaces it rather than appending.
 	 */
 	bool bPhraseKitStarted = false;
+
+	/**
+	 * Whether a ruleset has ever been applied to this mirror. An empty Loadout only means "cleared" once this is
+	 * true; before that it means nothing has been published yet, and pushing it would wipe the pawn's fallback.
+	 */
+	bool bRulesetKnown = false;
 };

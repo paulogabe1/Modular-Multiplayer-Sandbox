@@ -9,11 +9,13 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/GameStateBase.h"
 #include "Match/HealthComponent.h"
+#include "Net/UnrealNetwork.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Core/RecipeSettings.h"
-#include "VFX/TextVfx.h"
+#include "Core/WishCraftCharacter.h"
+#include "UI/WorldLabelWidget.h"
 
 URecipeAbilityComponent::URecipeAbilityComponent()
 {
@@ -21,6 +23,15 @@ URecipeAbilityComponent::URecipeAbilityComponent()
 
 	// Component RPCs route through the owning actor's connection, so the component has to replicate.
 	SetIsReplicatedByDefault(true);
+}
+
+void URecipeAbilityComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	// Goes to every machine that has this pawn: the cooldown readout is the local player's own pip, and the
+	// timestamp is the only thing that tells it a cast happened.
+	DOREPLIFETIME(URecipeAbilityComponent, SlotReadyServerTime);
 }
 
 void URecipeAbilityComponent::BeginPlay()
@@ -180,6 +191,17 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 		return false;
 	}
 
+	// The body faces its movement direction while a shot flies along the controller's view, so the aim travels with
+	// the cast: every machine holds the body on the shot for as long as the clip runs. Resolved by the same rule the
+	// projectile and its muzzle effect were aimed by, so all three agree. Only the yaw, since a character stays upright.
+	const float CastFacingYaw = Recipe.Delivery == EDelivery::Projectile
+		? UProjectileDelivery::ResolveAimRotation(Owner, Owner->GetActorLocation()).Yaw
+		: Owner->GetActorRotation().Yaw;
+
+	// The body's half of the cast, and before any effect, so the arm is already moving when the projectile
+	// leaves it. Animated independently of the cosmetics asset: a delivery with no cast system still moves.
+	MulticastPlayCastAnimation(Recipe.Delivery, CastFacingYaw, Recipe.Element);
+
 	// Cosmetic only, and after Execute on purpose: the outcome is already decided, so the effect can be wrong
 	// without a rule being wrong. One system per delivery, recoloured from element data, is what keeps
 	// 4 deliveries x 3 elements from becoming 12 authored systems.
@@ -294,7 +316,7 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 		// spawned its own label off this same multicast.
 		if (ActiveAbilityText.IsValid())
 		{
-			ActiveAbilityText->DestroyComponent();
+			ActiveAbilityText->RemoveFromParent();
 			ActiveAbilityText = nullptr;
 		}
 
@@ -306,6 +328,22 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 		const FElementColorParameter* Signature = Definition ? Definition->FindSignatureColor() : nullptr;
 		const FLinearColor Tint = Signature ? Signature->Color : Cosmetics->FallbackColor;
 
-		ActiveAbilityText = UTextVfxStatics::SpawnText(World, AbilityName.ToUpper(), Anchor, Tint);
+		// A label has no motion of its own now, so a fixed lifetime is what retires the name. Long enough to read,
+		// short enough that it is gone before the next cast could want the space. The last LabelFadeSeconds of that
+		// is spent dimming, so the name goes out instead of blinking off.
+		constexpr float LabelSeconds = 2.f;
+		constexpr float LabelFadeSeconds = 0.2f;
+		ActiveAbilityText = UWorldLabelWidget::Spawn(World, URecipeSettings::GetWorldLabelClass(), Anchor,
+			FText::FromString(AbilityName.ToUpper()), Tint, LabelSeconds, LabelFadeSeconds);
+	}
+}
+
+void URecipeAbilityComponent::MulticastPlayCastAnimation_Implementation(EDelivery Delivery, float FacingYaw,
+	EElement Element)
+{
+	// The character owns the mesh, the clips, the slot name and the sounds; the component only knows what was cast.
+	if (AWishCraftCharacter* Character = Cast<AWishCraftCharacter>(GetOwner()))
+	{
+		Character->PlayCastAnimation(Delivery, FacingYaw, Element);
 	}
 }

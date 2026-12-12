@@ -9,6 +9,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "TravelUtils.generated.h"
 
+class APlayerController;
 class UWorld;
 
 UCLASS()
@@ -34,4 +35,32 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "WishCraft|Travel", meta = (WorldContext = "WorldContextObject"))
 	static void ServerTravelToLevel(const UObject* WorldContextObject, TSoftObjectPtr<UWorld> Level);
+
+	/**
+	 * Opens MapName as a listen server, taking any connected player along, so other machines can join it.
+	 *
+	 * ServerTravel on its own loads the map locally and leaves the world standalone: nothing is listening and
+	 * nobody can join. The "listen" URL option is what makes the new world NM_ListenServer, and Port is the
+	 * port its net driver binds (7777 is the engine's own default, so that value needs no URL option).
+	 *
+	 * Returns false, with OutError, on a client, with no map named, or with no world to travel.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "WishCraft|Travel", meta = (WorldContext = "WorldContextObject"))
+	static bool HostMap(const UObject* WorldContextObject, FName MapName, FString& OutError, int32 Port = 7777);
+
+	/** HostMap, from a soft level reference. Soft for the same reason ServerTravelToLevel is. */
+	UFUNCTION(BlueprintCallable, Category = "WishCraft|Travel", meta = (WorldContext = "WorldContextObject"))
+	static bool HostMapFromLevel(const UObject* WorldContextObject, TSoftObjectPtr<UWorld> Level, FString& OutError, int32 Port = 7777);
+
+	/**
+	 * Points a local player at a listen server and travels there.
+	 *
+	 * Address is whatever the host read out: an IP, a machine name, or a Tailscale or ZeroTier name. Port is
+	 * appended only when the address does not already carry one, so "192.168.1.20", "192.168.1.20:7778"
+	 * and "wishcraft-host.ts.net" all work as typed.
+	 *
+	 * Returns false, with OutError, when there is no controller or the address is empty.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "WishCraft|Travel")
+	static bool JoinServer(APlayerController* PlayerController, const FString& Address, FString& OutError, int32 Port = 7777);
 };

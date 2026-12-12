@@ -1,7 +1,8 @@
 // Starts the local composition service when a loading screen asks it to, and stops it when the game ends.
 //
-// Editor only. A packaged build cannot start a Python service, so it talks to whatever RecipeServiceURL points at
-// and falls back to the phrase book when nothing is there.
+// The editor runs the service from the project's Tools/intent_model. A packaged build ships that folder next to its
+// executable (WishCraft.Build.cs stages it) and starts it from there; it still needs Python 3.12 with the packages in
+// requirements.txt on the machine. When nothing answers RecipeServiceURL, typed rules fall back to the phrase book.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -37,6 +38,14 @@ public:
 	 * to the keyword parser. */
 	UFUNCTION(BlueprintPure, Category = "Recipes")
 	bool IsServiceReady() const { return bServiceReady; }
+
+	/**
+	 * True when the model can be used at all this session: a service is already answering, or the configured launcher
+	 * is on disk. A package that did not ship the launcher has no model and no way to start one, so a front end can
+	 * skip waiting for it.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Recipes")
+	bool IsServiceAvailable() const;
 
 	/** Broadcast when a start attempt resolves, so a loading screen can end on the answer rather than poll. */
 	UPROPERTY(BlueprintAssignable, Category = "Recipes")

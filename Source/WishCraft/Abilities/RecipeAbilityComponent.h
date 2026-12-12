@@ -11,6 +11,7 @@
 
 class UDeliveryBehavior;
 class UNiagaraComponent;
+class UWorldLabelWidget;
 
 UCLASS(ClassGroup = (Abilities), meta = (BlueprintSpawnableComponent))
 class URecipeAbilityComponent : public UActorComponent
@@ -68,6 +69,18 @@ public:
 	void MulticastPlayCastEffect(EDelivery Delivery, EShape Shape, EElement Element, FVector Location,
 		FRotator Rotation, const FString& AbilityName);
 
+	/**
+	 * Plays the caster's cast clip on every machine. Separate from the effect above rather than folded into it,
+	 * because the effect is skipped for a delivery with no cast system authored and the body should still move.
+	 *
+	 * FacingYaw travels with it so each machine holds the body on the aim for the length of the clip; the shot
+	 * leaves along the view, and a body facing its movement direction would animate the other way.
+	 *
+	 * Cosmetic only, so Unreliable on the same terms: a dropped packet costs a visual and never a rule.
+	 */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayCastAnimation(EDelivery Delivery, float FacingYaw, EElement Element);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -80,17 +93,25 @@ protected:
 
 	/**
 	 * The name this pawn is showing right now, so the next cast can clear it. Per machine, since each spawns
-	 * its own label. Weak, because the label destroys itself and this must not keep a dead component alive.
+	 * its own label. Weak, because the label removes itself and this must not keep a dead widget alive.
 	 */
-	TWeakObjectPtr<UNiagaraComponent> ActiveAbilityText;
+	TWeakObjectPtr<UWorldLabelWidget> ActiveAbilityText;
 
 	/**
 	 * Server world time at which each slot is usable again, parallel to Recipes. A plain float rather than a
 	 * timer per slot: a cooldown is a fact about a moment, and nothing needs cleaning up when the loadout
 	 * changes.
+	 *
+	 * Replicated because the pip that draws the sweep reads it on the client, where the only other record of a
+	 * cast is a projectile already in flight: without it every slot there reads ready. An absolute server time
+	 * travels rather than a countdown, so a client that joins or stalls mid-cooldown lands on the same fraction
+	 * the casting machine is held to instead of restarting it.
 	 */
+	UPROPERTY(Replicated)
 	TArray<float> SlotReadyServerTime;
 
 	float GetServerTimeSeconds() const;
 	void EnsureSlotStorage();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };

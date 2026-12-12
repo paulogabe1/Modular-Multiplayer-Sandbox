@@ -1,5 +1,6 @@
 ﻿#include "Abilities/AbilityLoadoutManager.h"
 
+#include "Abilities/AbilityRecipeDataAsset.h"
 #include "Abilities/RecipeAbilityComponent.h"
 #include "Data/RulesetDataAsset.h"
 #include "Engine/World.h"
@@ -7,6 +8,17 @@
 #include "GameFramework/PlayerController.h"
 #include "Core/RecipeSettings.h"
 #include "Core/WishCraftGameState.h"
+
+namespace
+{
+	/** A whole number with no trailing decimal, so a card reads "Damage 15" rather than "Damage 15.0". */
+	FString CardNumber(float Value)
+	{
+		return FMath::IsNearlyEqual(Value, FMath::RoundToFloat(Value))
+			? FString::Printf(TEXT("%.0f"), Value)
+			: FString::Printf(TEXT("%.1f"), Value);
+	}
+}
 
 UAbilityLoadoutManager::UAbilityLoadoutManager()
 {
@@ -60,6 +72,83 @@ FString UAbilityLoadoutManager::GetLoadoutSummary() const
 	return FString::Join(Lines, TEXT("\n"));
 }
 
+FString UAbilityLoadoutManager::DescribeRecipe(const FAbilityRecipe& Recipe)
+{
+	TArray<FString> Tokens;
+
+	Tokens.Add(RecipeText::Element(Recipe.Element));
+	Tokens.Add(RecipeText::Delivery(Recipe.Delivery));
+
+	// Shape and form only when they say something: Single and "no form" are what a plain projectile already is,
+	// so naming them would put three words of boilerplate in front of the part worth reading.
+	if (Recipe.Shape != EShape::Single)
+	{
+		Tokens.Add(RecipeText::Shape(Recipe.Shape));
+	}
+
+	if (!Recipe.Form.IsNone())
+	{
+		Tokens.Add(Recipe.Form.ToString());
+	}
+
+	for (const FEffectSpec& Effect : Recipe.Effects)
+	{
+		FString Token;
+
+		switch (Effect.EffectType)
+		{
+		case EEffectType::Status:
+			// Named by its template, because that is the word the rule itself said: "Burn", never "Status".
+			Token = Effect.Template.IsNone() ? RecipeText::EffectType(Effect.EffectType) : Effect.Template.ToString();
+			if (Effect.Duration > 0.f)
+			{
+				Token += FString::Printf(TEXT(" %ss"), *CardNumber(Effect.Duration));
+			}
+			break;
+
+		case EEffectType::Absorb:
+			Token = FString::Printf(TEXT("%s %s"), *RecipeText::EffectType(Effect.EffectType),
+				*CardNumber(Effect.Amount));
+			if (Effect.Duration > 0.f)
+			{
+				Token += FString::Printf(TEXT(" / %ss"), *CardNumber(Effect.Duration));
+			}
+			break;
+
+		case EEffectType::SpeedChange:
+			Token = FString::Printf(TEXT("%s x%s"), *RecipeText::EffectType(Effect.EffectType),
+				*CardNumber(Effect.Multiplier));
+			break;
+
+		case EEffectType::Visibility:
+			Token = RecipeText::EffectType(Effect.EffectType);
+			if (Effect.Duration > 0.f)
+			{
+				Token += FString::Printf(TEXT(" %ss"), *CardNumber(Effect.Duration));
+			}
+			break;
+
+		default:
+			Token = FString::Printf(TEXT("%s %s"), *RecipeText::EffectType(Effect.EffectType),
+				*CardNumber(Effect.Amount));
+			break;
+		}
+
+		if (Effect.Recipient == EEffectRecipient::CasterOnly)
+		{
+			Token += TEXT(" (caster)");
+		}
+		else if (Effect.Recipient == EEffectRecipient::OthersOnly)
+		{
+			Token += TEXT(" (others)");
+		}
+
+		Tokens.Add(Token);
+	}
+
+	return FString::Join(Tokens, TEXT(", "));
+}
+
 void UAbilityLoadoutManager::PullRulesetFromGameState()
 {
 	const UWorld* World = GetWorld();
@@ -77,7 +166,9 @@ void UAbilityLoadoutManager::PullRulesetFromGameState()
 		return;
 	}
 
-	if (GameState->Ruleset.Num() > 0)
+	// Gated on the published flag rather than on a non-empty array: a match whose kit was cleared still has rules,
+	// and a pawn born after that must not keep the seed recipe it fell back to at BeginPlay.
+	if (GameState->bRulesetPublished)
 	{
 		ApplyRuleset(GameState->Ruleset);
 	}
@@ -86,6 +177,7 @@ void UAbilityLoadoutManager::PullRulesetFromGameState()
 void UAbilityLoadoutManager::ApplyRuleset(const TArray<FAbilityRecipe>& InRecipes)
 {
 	Loadout = InRecipes;
+	bRulesetKnown = true;
 
 	UE_LOG(LogRecipe, Log, TEXT("Ruleset applied on %s (%d recipe(s))."),
 		*GetNameSafe(GetOwner()), Loadout.Num());
@@ -95,9 +187,10 @@ void UAbilityLoadoutManager::ApplyRuleset(const TArray<FAbilityRecipe>& InRecipe
 
 void UAbilityLoadoutManager::PushLoadoutToPawn()
 {
-	// Guarded on a non-empty mirror: an empty ruleset means "nothing has been published yet", and
-	// overwriting the pawn's fallback with it would leave the player unable to cast at all.
-	if (Loadout.Num() == 0)
+	// Guarded on a published mirror, not on a non-empty one: before anything is published an empty Loadout means
+	// "nothing yet", and overwriting the pawn's fallback with it would leave the player unable to cast at all.
+	// Once a ruleset has arrived, an empty one is a cleared kit and the pawn has to hear it.
+	if (!bRulesetKnown)
 	{
 		return;
 	}
@@ -172,8 +265,10 @@ bool UAbilityLoadoutManager::ServerSetLoadout(const TArray<FAbilityRecipe>& Reci
 		ApplyRuleset(Clamped);
 	}
 
-	const FString Message = FString::Printf(TEXT("Rules applied: %s"),
-		*FString::JoinBy(Clamped, TEXT(", "), [](const FAbilityRecipe& Recipe) { return Recipe.ToString(); }));
+	const FString Message = Clamped.Num() > 0
+		? FString::Printf(TEXT("Rules applied: %s"),
+			*FString::JoinBy(Clamped, TEXT(", "), [](const FAbilityRecipe& Recipe) { return Recipe.ToString(); }))
+		: FString(TEXT("Kit cleared: no abilities equipped."));
 	UE_LOG(LogRecipe, Log, TEXT("%s"), *Message);
 	OnLoadoutMessage.Broadcast(Message);
 	return true;
@@ -238,6 +333,76 @@ bool UAbilityLoadoutManager::ServerAddComposedRecipe(const FAbilityRecipe& Recip
 	}
 
 	return AppendRecipeToKit(Recipe, OutError);
+}
+
+bool UAbilityLoadoutManager::ServerClearLoadout(FString& OutError)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		OutError = TEXT("Only the host can change the rules.");
+		return false;
+	}
+
+	// An empty kit passes the same gate as any other: IsLoadoutValid caps the count and nothing else, so this is
+	// published like a typed kit and every machine hears the abilities are gone.
+	if (!ServerSetLoadout(TArray<FAbilityRecipe>(), OutError))
+	{
+		return false;
+	}
+
+	// The next phrase starts a fresh kit in slot 1 instead of appending to one that no longer exists.
+	bPhraseKitStarted = false;
+	return true;
+}
+
+bool UAbilityLoadoutManager::ServerRestoreDefaultLoadout(FString& OutError)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		OutError = TEXT("Only the host can change the rules.");
+		return false;
+	}
+
+	// Built from the same two sources the match seeded itself from, in the same order, rather than read back off the
+	// GameState: its ruleset is whatever was last typed, which is the thing being discarded here.
+	TArray<FAbilityRecipe> Default;
+	if (const URulesetDataAsset* Rules = URecipeSettings::GetRuleset())
+	{
+		Default = Rules->DefaultLoadout;
+	}
+
+	if (Default.Num() == 0)
+	{
+		const URecipeSettings* Settings = GetDefault<URecipeSettings>();
+		const UAbilityRecipeDataAsset* Seeded = Settings && !Settings->DefaultRecipe.IsNull()
+			? Settings->DefaultRecipe.LoadSynchronous()
+			: nullptr;
+
+		if (Seeded)
+		{
+			Default.Add(Seeded->Recipe);
+		}
+	}
+
+	if (Default.Num() == 0)
+	{
+		OutError = TEXT("No default loadout is authored (Ruleset > Default Loadout, or Project Settings > "
+			"Game > WishCraft Recipes > Default Recipe).");
+		LastError = OutError;
+		UE_LOG(LogRecipe, Warning, TEXT("%s"), *OutError);
+		OnLoadoutMessage.Broadcast(OutError);
+		return false;
+	}
+
+	if (!ServerSetLoadout(Default, OutError))
+	{
+		return false;
+	}
+
+	// Restored is the same state a fresh match starts in, so the next phrase replaces the kit rather than
+	// appending a fourth ability to three.
+	bPhraseKitStarted = false;
+	return true;
 }
 
 bool UAbilityLoadoutManager::AppendRecipeToKit(const FAbilityRecipe& Recipe, FString& OutError)

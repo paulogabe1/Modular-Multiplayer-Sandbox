@@ -114,10 +114,18 @@ void URecipeCosmeticsDataAsset::ApplyElementLook(UNiagaraComponent* Effect, cons
 		FNiagaraVariable Stored = Parameter;
 		const bool bKnownParameter = Effect->GetOverrideParameters().RedirectUserVariable(Stored);
 
-		// The interface is owned by the element asset, so it is handed to the component as it stands rather
-		// than duplicated per spawn.
+		// Two routes are closed here. SetParameterOverride exists only in editor builds, and the parameter
+		// store refuses data interfaces in SetParameter_InternalUseOnly ("We do not support setting data
+		// interfaces..."), so SetVariable would silently do nothing in a packaged game. What the editor path
+		// does underneath is give the component its own copy of the interface and put it in the override store:
+		// the element asset is never mutated, and every effect gets its own curves. That is safe in both builds.
 		UNiagaraDataInterface* CurveInterface = Entry.Curve;
-		Effect->SetParameterOverride(Parameter, FNiagaraVariant(CurveInterface));
+		if (UNiagaraDataInterface* CurveCopy = DuplicateObject(CurveInterface, Effect))
+		{
+			CurveCopy->SetUsedWithCPUScript(CurveInterface->IsUsedWithCPUScript());
+			CurveCopy->SetUsedWithGPUScript(CurveInterface->IsUsedWithGPUScript());
+			Effect->GetOverrideParameters().SetDataInterface(CurveCopy, Stored);
+		}
 
 		// The component copies the interface onto itself, so an empty lookup afterwards means this system
 		// has no parameter of that name - a typo in the row, not a silent success.

@@ -43,6 +43,38 @@ public class WishCraft : ModuleRules
 			PrivateDependencyModuleNames.AddRange(new string[] { "PropertyEditor", "UnrealEd" });
 		}
 
+		// Ships the composition service with a packaged game. A packaged build resolves RecipeServiceExecutable
+		// against the folder holding the executable (RecipeServiceBaseDir), so the files are copied to exactly that
+		// folder and staged with it. Only what serve.py loads at runtime: its import chain, the two checkpoints and
+		// the two JSON files they read. Training data and backup checkpoints stay in the project. The editor runs
+		// the service from Tools/ in place, so nothing is copied for it.
+		if (Target.Type != TargetType.Editor)
+		{
+			string[] ServiceFiles = new string[] {
+ 				"run_service.bat", "setup_service.bat", "requirements.txt",
+				"serve.py", "clauses.py", "exclusion.py", "schema.py", "train.py", "train_recipes.py",
+				"recipe_schema.py", "generate_dataset.py", "dataset_audit.py",
+				"catalogue.json", "recipe_labels.json",
+				"model.pt", "model_recipes.pt"
+			};
+
+			foreach (string ServiceFile in ServiceFiles)
+			{
+				RuntimeDependencies.Add(
+					"$(TargetOutputDir)/Tools/intent_model/" + ServiceFile,
+					"$(ProjectDir)/Tools/intent_model/" + ServiceFile,
+					StagedFileType.NonUFS);
+			}
+
+			// The model service setup, as one obvious file next to the game executable: a portable build has no
+			// installer, so this is how a player installs the Python requirements for the service.
+			RuntimeDependencies.Add(
+				"$(TargetOutputDir)/Setup Model Service.bat",
+				"$(ProjectDir)/Tools/intent_model/Setup Model Service.bat",
+				StagedFileType.NonUFS);
+
+		}
+
 		PublicIncludePaths.AddRange(new string[] {
 			"WishCraft",
 			"WishCraft/Core",
@@ -51,8 +83,6 @@ public class WishCraft : ModuleRules
 			"WishCraft/Delivery",
 			"WishCraft/Effects",
 			"WishCraft/Data",
-			"WishCraft/Rules",
-			"WishCraft/Parser",
 			"WishCraft/UI",
 			"WishCraft/Variant_Combat",
 			"WishCraft/Variant_Combat/AI",

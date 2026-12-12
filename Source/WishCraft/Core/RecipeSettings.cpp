@@ -8,6 +8,7 @@
 #include "Engine/Font.h"
 #include "NiagaraSystem.h"
 #include "Materials/MaterialInterface.h"
+#include "UI/WorldLabelWidget.h"
 
 const URecipeSettings& URecipeSettings::Get()
 {
@@ -124,6 +125,29 @@ UFont* URecipeSettings::GetTextFont()
 	return GEngine ? GEngine->GetLargeFont() : nullptr;
 }
 
+TSubclassOf<UWorldLabelWidget> URecipeSettings::GetWorldLabelClass()
+{
+	const URecipeSettings& Settings = Get();
+
+	if (Settings.WorldLabelClass.IsNull())
+	{
+		UE_LOG(LogRecipe, Warning,
+			TEXT("No world label class is set. Project Settings > Game > WishCraft Recipes > World Label Class."));
+		return nullptr;
+	}
+
+	UClass* Loaded = Settings.WorldLabelClass.LoadSynchronous();
+	if (!Loaded)
+	{
+		UE_LOG(LogRecipe, Error, TEXT("RecipeSettings names world label class \"%s\", but it failed to load."),
+			*Settings.WorldLabelClass.ToString());
+	}
+
+	// No native fallback: there is no engine widget that draws a string, and a label that silently draws nothing
+	// would read as the number never having spawned.
+	return Loaded;
+}
+
 UMaterialInterface* URecipeSettings::GetTextMaterial()
 {
 	const URecipeSettings& Settings = Get();
@@ -143,4 +167,29 @@ UMaterialInterface* URecipeSettings::GetTextMaterial()
 	}
 
 	return Loaded;
+}
+
+USoundBase* URecipeSettings::GetMusicBed()
+{
+	const URecipeSettings& Settings = Get();
+
+	if (Settings.MusicBed.IsNull())
+	{
+		// Not an error: a match with no bed is a legitimate choice, so this says nothing.
+		return nullptr;
+	}
+
+	USoundBase* Loaded = Settings.MusicBed.LoadSynchronous();
+	if (!Loaded)
+	{
+		UE_LOG(LogRecipe, Error, TEXT("RecipeSettings names music bed \"%s\", but it failed to load."),
+		*Settings.MusicBed.ToString());
+	}
+
+	return Loaded;
+}
+
+float URecipeSettings::GetMusicBedVolume()
+{
+	return Get().MusicBedVolume;
 }

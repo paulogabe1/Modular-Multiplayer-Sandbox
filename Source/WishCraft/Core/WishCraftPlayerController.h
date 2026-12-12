@@ -58,6 +58,15 @@ public:
 	bool bRuleRequestPending = false;
 
 	/**
+	 * True when the last finished rule request was answered by the composition model, false when it came from the
+	 * phrase book or never reached the model at all. The rule panel shows its verdict buttons only while there is an
+	 * answer worth judging; a phrase-book answer is not one, and judging it would record a verdict against whatever
+	 * the model said last time.
+	 */
+	UPROPERTY(BlueprintReadOnly, Transient, Category = "Rules")
+	bool bLastResolutionFromModel = false;
+
+	/**
 	 * This player's preferred camera. Held on the controller so a respawn does not reset it, and deliberately
 	 * not applied to anyone else's screen: each player picks their own view. Defaults to the shared framing camera.
 	 * Replicated only so the server knows which camera that player is looking through when it resolves aim.
@@ -158,6 +167,16 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UUserWidget> MatchEndWidget;
+
+	/**
+	 * This player's ability HUD: one pip per slot with its cooldown, and the statuses running on their pawn.
+	 * A class rather than a hard reference, because the look is a widget blueprint and this is code.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "HUD")
+	TSubclassOf<UUserWidget> HUDWidgetClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> HUDWidget;
 
 	/** Local confirmation tone when a rule is accepted. Empty plays nothing. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rules")
