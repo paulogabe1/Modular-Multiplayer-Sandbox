@@ -224,8 +224,8 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 			// The label's text is resolved here, on the side that holds the whole recipe: a machine handed only a
 			// delivery, a shape and an element cannot tell two abilities of the same shape apart. A recipe no
 			// phrase names is named after what it is.
-			FString AbilityName;
-			if (!Rules->FindPhrase(Recipe, AbilityName))
+			FString AbilityName = Recipe.DisplayName;
+			if (AbilityName.IsEmpty() && !Rules->FindPhrase(Recipe, AbilityName))
 			{
 				AbilityName = FString::Printf(TEXT("%s %s"),
 					*RecipeText::Element(Recipe.Element), *RecipeText::Delivery(Recipe.Delivery));

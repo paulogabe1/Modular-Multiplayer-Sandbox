@@ -514,6 +514,11 @@ void AWishCraftPlayerController::OnRecipeResponse(FHttpRequestPtr Request, FHttp
 	LastComposedConfidence = Confidence;
 	bHasLastComposed = true;
 
+	// The ability wears the name the player specified. The service answers with a recipe and a confidence and
+	// never a name of its own, so the sentence it accepted is the only name there is to show - and it is the one
+	// the player will recognise on the pip and over the cast.
+	Recipe.DisplayName = RuleText.TrimStartAndEnd();
+
 	// Set here rather than at the verdict broadcast, because this is the only place that knows a model answer
 	// exists: the refusal paths below still answered from the model and are worth correcting.
 	bLastResolutionFromModel = true;

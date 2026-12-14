@@ -262,6 +262,22 @@ FText AWishCraftGameState::GetPlayerLabel(int32 Index) const
 	return FText::FromString(FString::Printf(TEXT("Player %d"), Index + 1));
 }
 
+FLinearColor AWishCraftGameState::GetPlayerColor(int32 Index) const
+{
+	TArray<APlayerState*> Ordered;
+	GetOrderedPlayers(Ordered);
+
+	if (!Ordered.IsValidIndex(Index))
+	{
+		return FLinearColor::White;
+	}
+
+	// The pawn owns the palette the body is painted with, so the card reads the same values rather than a copy.
+	const AWishCraftCharacter* Character = Ordered[Index] ? Cast<AWishCraftCharacter>(Ordered[Index]->GetPawn()) : nullptr;
+
+	return Character ? Character->GetPlayerTint() : FLinearColor::White;
+}
+
 FText AWishCraftGameState::GetPlayerDeviceName(int32 Index) const
 {
 	TArray<APlayerState*> Ordered;

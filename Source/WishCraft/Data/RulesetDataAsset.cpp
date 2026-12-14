@@ -387,6 +387,9 @@ bool URulesetDataAsset::ResolvePhrase(const FString& InPhrase, FAbilityRecipe& O
 			if (NormalizePhrase(Phrase) == Normalized)
 			{
 				OutRecipe = Row.Recipe;
+				// What the player called it is what the readouts call it back. The recipe itself is the row's,
+				// so a synonym still resolves to the ability the row describes.
+				OutRecipe.DisplayName = InPhrase.TrimStartAndEnd();
 				return true;
 			}
 		}
@@ -419,6 +422,7 @@ bool URulesetDataAsset::ResolvePhrase(const FString& InPhrase, FAbilityRecipe& O
 	if (Best)
 	{
 		OutRecipe = Best->Recipe;
+		OutRecipe.DisplayName = InPhrase.TrimStartAndEnd();
 		return true;
 	}
 

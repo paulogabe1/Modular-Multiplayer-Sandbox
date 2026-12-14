@@ -280,6 +280,14 @@ FLinearColor UWishCraftHUDWidget::StatusTint(FName Template, const URulesetDataA
 
 FString UWishCraftHUDWidget::AbilityName(const FAbilityRecipe& Recipe, const URulesetDataAsset* Rules)
 {
+	// The name the ability was accepted under wins: what the player typed, or the name authored beside it in
+	// the default loadout. A slot nothing has named - an authored recipe with an empty name, say - is still
+	// named by the phrase book, and a recipe no phrase names is named after what it is.
+	if (!Recipe.DisplayName.IsEmpty())
+	{
+		return Recipe.DisplayName;
+	}
+
 	FString Name;
 	if (Rules && Rules->FindPhrase(Recipe, Name))
 	{

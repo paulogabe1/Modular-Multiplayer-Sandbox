@@ -101,6 +101,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Match")
 	FText GetPlayerLabel(int32 Index) const;
 
+	/**
+	 * The colour that names the player at Index, read from that player's own pawn so it is the same palette the body
+	 * is painted with. White while nobody is at that index or their pawn has not spawned yet.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Match")
+	FLinearColor GetPlayerColor(int32 Index) const;
+
 	/** The device name behind that label, drawn smaller under it. Empty when nobody is at that index. */
 	UFUNCTION(BlueprintPure, Category = "Match")
 	FText GetPlayerDeviceName(int32 Index) const;

@@ -371,42 +371,32 @@ protected:
 	/** Pops a fresh number in, settles it once the amounts stop, and retires it when the fade ends. */
 	void UpdateDamageNumber(float DeltaSeconds);
 
-	/**
-	 * Body and name colours, picked by roster position so every screen agrees on which body is which player. Wrapped
-	 * by modulo, so a third player reuses the first colour. Empty leaves the body untinted and the name white.
-	 */
-	UPROPERTY(EditAnywhere, Category = "Readability")
-	TArray<FLinearColor> PlayerTintColors;
-
 	/** Vector parameter the body's materials recolour themselves with. The mannequin's own is "Paint Tint". */
 	UPROPERTY(EditDefaultsOnly, Category = "Readability")
 	FName PlayerTintParameter = TEXT("Paint Tint");
 
-	/** How far above the capsule's top the name hangs. Above the damage number, so the two never sit on each other. */
-	UPROPERTY(EditAnywhere, Category = "Readability")
-	float NameplateHeightOffset = 75.f;
-
 	/**
-	 * Name size as a multiple of the size the label widget authors. The name and the damage number share one widget,
-	 * so this is what makes the name the quieter of the two.
+	 * Body colours, picked by roster position so every screen agrees on which body is which player. Wrapped by
+	 * modulo, so a third player reuses the first colour. Empty leaves the body untinted and the score card white.
 	 */
 	UPROPERTY(EditAnywhere, Category = "Readability")
-	float NameplateScale = 0.6f;
+	TArray<FLinearColor> PlayerTintColors;
 
+public:
+	/** This player's body colour, by roster position: what the body is painted with and the score card draws. */
+	UFUNCTION(BlueprintPure, Category = "Readability")
+	FLinearColor GetPlayerTint() const;
+
+protected:
 	/**
-	 * Tints this player's body and puts their name above them. Retried every Tick until the roster knows which player
-	 * this is: a client's remote pawn has no PlayerState on its first frames, and the roster order is what stops the
-	 * two bodies swapping colours between screens.
+	 * Tints this player's body with the colour the score card names them in, so the two are matched by hue alone now
+	 * that nothing hangs over the pawn. Retried every Tick until the roster knows which player this is: a client's
+	 * remote pawn has no PlayerState on its first frames, and the roster order is what stops the two bodies swapping
+	 * colours between screens.
 	 */
 	void ApplyPlayerIdentity();
 
-	/** Keeps the name over the pawn. A label stays where it was spawned unless it is moved. */
-	void UpdateNameplate();
-
-	UPROPERTY(Transient)
-	TObjectPtr<UWorldLabelWidget> NameplateLabel;
-
-	/** Set once the tint and the name are up, so the per-frame retry stops looking. */
+	/** Set once the tint is up, so the per-frame retry stops looking. */
 	bool bIdentityApplied = false;
 
 	/**

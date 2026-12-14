@@ -194,6 +194,19 @@ struct FAbilityRecipe
 	float Cooldown = 3.f;
 
 	/**
+	 * The word this ability is shown by: the phrase the player specified when it was composed, or the name
+	 * authored next to it in the default loadout. Empty when nothing named it, and the readouts then fall back
+	 * to the phrase book and finally to element + delivery.
+	 *
+	 * Display only, and deliberately NOT part of the identity compared by operator==: the same ability typed
+	 * under two names is still one ability, which is what the duplicate and phrase-book checks rely on. It rides
+	 * inside the recipe so every array already carrying recipes - the loadout, the ruleset, the default seed -
+	 * carries the name with it, with no second array to keep in step.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Name")
+	FString DisplayName;
+
+	/**
 	 * Order-insensitive over Effects: the list is compared as a multiset, because [Damage, Burn] and
 	 * [Burn, Damage] are the same ability and must not be treated as two.
 	 */

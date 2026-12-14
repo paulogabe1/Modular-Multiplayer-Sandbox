@@ -88,6 +88,20 @@ AWishCraftCharacter::AWishCraftCharacter()
 	// Hit, death, spawn and impact feedback are all authored on the character Blueprint, this one included.
 }
 
+FLinearColor AWishCraftCharacter::GetPlayerTint() const
+{
+	if (PlayerTintColors.IsEmpty())
+	{
+		return FLinearColor::White;
+	}
+
+	const UWorld* World = GetWorld();
+	const AWishCraftGameState* GameState = World ? World->GetGameState<AWishCraftGameState>() : nullptr;
+	const int32 Index = GameState ? GameState->IndexOfPlayer(GetPlayerState()) : INDEX_NONE;
+
+	return PlayerTintColors[(Index == INDEX_NONE ? 0 : Index) % PlayerTintColors.Num()];
+}
+
 void AWishCraftCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -154,13 +168,6 @@ void AWishCraftCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		DamageNumberLabel->RemoveFromParent();
 		DamageNumberLabel = nullptr;
-	}
-
-	// Same reason as the number, and the name would otherwise outlive the body it names.
-	if (NameplateLabel)
-	{
-		NameplateLabel->RemoveFromParent();
-		NameplateLabel = nullptr;
 	}
 
 	DamageNumberTotal = 0.f;
@@ -558,10 +565,8 @@ void AWishCraftCharacter::Tick(float DeltaSeconds)
 	UpdateStatusVfx();
 	UpdateDamageNumber(DeltaSeconds);
 
-	// The tint and the name wait for the roster to say which player this is, then stop costing anything. The name is
-	// moved every frame because a label keeps the point it was spawned at until something moves it.
+	// The tint waits for the roster to say which player this is, then stops costing anything.
 	ApplyPlayerIdentity();
-	UpdateNameplate();
 
 	// Visibility is applied here rather than in the effect runner: each machine hides its own pawn from
 	// the replicated alpha, so nothing is sent. The restore arrives the same way, when alpha goes back to 1.
@@ -1180,9 +1185,7 @@ void AWishCraftCharacter::ApplyPlayerIdentity()
 		return;
 	}
 
-	const FLinearColor Tint = PlayerTintColors.IsEmpty()
-		? FLinearColor::White
-		: PlayerTintColors[Index % PlayerTintColors.Num()];
+	const FLinearColor Tint = GetPlayerTint();
 
 	// A dynamic instance per slot, never the shared asset: the tint belongs to this pawn, so two pawns on one machine
 	// paint only themselves. A material without the parameter ignores the write.
@@ -1197,27 +1200,7 @@ void AWishCraftCharacter::ApplyPlayerIdentity()
 		}
 	}
 
-	NameplateLabel = UWorldLabelWidget::Spawn(World, URecipeSettings::GetWorldLabelClass(),
-		GetActorLocation() + FVector(0.f, 0.f, GetSimpleCollisionHalfHeight() + NameplateHeightOffset),
-		GameState->GetPlayerLabel(Index), Tint);
-
-	if (NameplateLabel)
-	{
-		NameplateLabel->SetPose(NameplateScale, 0.f, 1.f);
-	}
-
 	bIdentityApplied = true;
-}
-
-void AWishCraftCharacter::UpdateNameplate()
-{
-	if (!NameplateLabel)
-	{
-		return;
-	}
-
-	NameplateLabel->SetAnchorLocation(GetActorLocation()
-		+ FVector(0.f, 0.f, GetSimpleCollisionHalfHeight() + NameplateHeightOffset));
 }
 
 void AWishCraftCharacter::BeginHitFlash()
