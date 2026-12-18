@@ -10,7 +10,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/RecipeSettings.h"
-#include "Core/WishCraftCharacter.h"
+#include "Core/Components/WishCraftCombatFeedbackComponent.h"
 #include "Core/WishCraftGameState.h"
 #include "Core/WishCraftPlayerController.h"
 
@@ -37,25 +37,6 @@ namespace
 			&& WishGameState && WishGameState->IsSharedCameraAvailable();
 	}
 
-	/** The other player pawn in the match - what a shared-camera shot should lock onto. */
-	APawn* FindOtherPawnForDelivery(const APawn* Caster)
-	{
-		if (!Caster || !Caster->GetWorld())
-		{
-			return nullptr;
-		}
-
-		for (FConstPlayerControllerIterator It = Caster->GetWorld()->GetPlayerControllerIterator(); It; ++It)
-		{
-			const APlayerController* Other = It->Get();
-			if (Other && Other->GetPawn() && Other->GetPawn() != Caster)
-			{
-				return Other->GetPawn();
-			}
-		}
-
-		return nullptr;
-	}
 }
 
 namespace RecipeShape
@@ -262,7 +243,10 @@ FRotator UProjectileDelivery::ResolveAimRotation(const AActor* Caster, const FVe
 	// view, so a view-relative shot flies straight between them. Lock onto the other player instead.
 	if (UsesSharedCameraForDelivery(CasterPawn))
 	{
-		if (const APawn* Target = FindOtherPawnForDelivery(CasterPawn))
+		const UWorld* World = CasterPawn->GetWorld();
+		const AWishCraftGameState* WishGameState = World ? World->GetGameState<AWishCraftGameState>() : nullptr;
+
+		if (const APawn* Target = WishGameState ? WishGameState->GetOpponentPawn(CasterPawn) : nullptr)
 		{
 			const FVector AimPoint = Target->GetActorLocation() +
 				FVector(0.f, 0.f, Target->GetSimpleCollisionHalfHeight() * URecipeSettings::Get().AimHeightFraction);
@@ -320,9 +304,9 @@ bool UProjectileDelivery::Execute(AActor* Caster, const FAbilityRecipe& Recipe, 
 				URecipeEffectRunner::ApplyAll(Context, Recipe.Effects, Rules);
 			}
 
-			if (AWishCraftCharacter* CasterCharacter = Cast<AWishCraftCharacter>(Caster))
+			if (UWishCraftCombatFeedbackComponent* CasterFeedback = Caster ? Caster->FindComponentByClass<UWishCraftCombatFeedbackComponent>() : nullptr)
 			{
-				CasterCharacter->MulticastPlayDeliveryImpact(Hit.ImpactPoint, AimRotation, Recipe.Delivery,
+				CasterFeedback->MulticastPlayDeliveryImpact(Hit.ImpactPoint, AimRotation, Recipe.Delivery,
 					Recipe.Element, Recipe.Form, 1.f);
 			}
 

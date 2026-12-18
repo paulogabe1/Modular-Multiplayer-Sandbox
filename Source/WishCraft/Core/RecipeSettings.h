@@ -131,7 +131,7 @@ public:
 	 * checkpoint at startup, so this is seconds rather than frames.
 	 */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Intent")
-	float RecipeServiceStartupTimeout = 30.f;
+	float RecipeServiceStartupTimeout = 90.f;
 
 	/** Radius of an Orb shape, in centimetres. */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
@@ -172,6 +172,13 @@ public:
 	/** Where on a pawn's height a projectile is spawned and aimed, as a fraction of its collision half height. */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery")
 	float AimHeightFraction = 0.6f;
+
+	/**
+	 * Maximum turn toward the opposing player while a projectile is in flight, in degrees per second.
+	 * A small value bends a shot enough to punish a lazy side-step without making it unavoidable; zero flies straight.
+	 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Delivery", meta = (ClampMin = "0.0", UIMin = "0.0", UIMax = "180.0"))
+	float ProjectileHomingTurnRate = 18.f;
 
 	/**
 	 * The retired token-vocabulary table. Nothing in the cast path reads it now, but the character still plays

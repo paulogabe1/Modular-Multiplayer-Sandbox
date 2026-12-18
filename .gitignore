@@ -86,3 +86,11 @@ Content/NiagaraExamples/*
 # Packaged game builds (any casing, wherever they land)
 Packaged/
 packaged/
+
+# Third-party content kept locally only (not tracked)
+Content/GASP/
+Content/InsaneGun_Sword_Set/
+Content/Fab/
+
+# Local configuration backup
+Config_Backup_GASP_Merge/

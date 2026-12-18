@@ -8,6 +8,7 @@
 #include "WishCraftGameState.generated.h"
 
 class APlayerState;
+class APawn;
 class UAudioComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FMatchStateChanged);
@@ -144,6 +145,16 @@ public:
 	 * camera. Read from the replicated roster, so the server (which resolves aim) and each client agree.
 	 */
 	bool IsSharedCameraAvailable() const;
+
+	/**
+	 * The other player's pawn, read from the replicated roster.
+	 *
+	 * Works on the server and on clients: a PlayerState is replicated to every machine and its Pawn follows
+	 * the owner through death and respawn, so gameplay aim and client-side animation get the same answer.
+	 * Null when OfPawn is null, there is no other player, or their pawn has not spawned yet.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Match")
+	APawn* GetOpponentPawn(const APawn* OfPawn) const;
 
 	/** The board reads the roster, so a player joining or leaving changes what it shows. */
 	virtual void AddPlayerState(APlayerState* PlayerState) override;

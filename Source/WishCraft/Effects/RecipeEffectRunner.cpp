@@ -6,8 +6,7 @@
 #include "Effects/StatusEffectComponent.h"
 #include "Data/RecipeCosmeticsDataAsset.h"
 #include "Core/RecipeSettings.h"
-#include "GameFramework/Character.h"
-#include "GameFramework/CharacterMovementComponent.h"
+#include "Core/Components/WishCraftLocomotionComponent.h"
 #include "GameFramework/Actor.h"
 
 FEffectContext URecipeEffectRunner::MakeContext(AActor* Target, AActor* Instigator,
@@ -125,8 +124,8 @@ float URecipeEffectRunner::Apply(const FEffectContext& Context, const FEffectSpe
 
 	case EEffectType::Impulse:
 	{
-		ACharacter* Character = Cast<ACharacter>(Context.Target);
-		if (!Character || Spec.Amount <= 0.f)
+		UWishCraftLocomotionComponent* Locomotion = UWishCraftLocomotionComponent::Find(Context.Target);
+		if (!Locomotion || Spec.Amount <= 0.f)
 		{
 			return 0.f;
 		}
@@ -136,12 +135,12 @@ float URecipeEffectRunner::Apply(const FEffectContext& Context, const FEffectSpe
 		FVector Direction = FVector::ForwardVector;
 		if (Context.Instigator)
 		{
-			Direction = Character->GetActorLocation() - Context.Instigator->GetActorLocation();
+			Direction = Context.Target->GetActorLocation() - Context.Instigator->GetActorLocation();
 			Direction.Z = 0.f;
 			Direction = Direction.GetSafeNormal();
 		}
 
-		Character->LaunchCharacter(Direction * Spec.Amount, true, false);
+		Locomotion->Launch(Direction * Spec.Amount);
 		return Spec.Amount;
 	}
 

@@ -29,6 +29,8 @@ public class WishCraft : ModuleRules
 			PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "Json",
 				// The character casts to ASharedCameraManager to swap the view target, .cpp only.
 				"SharedCameraSystem",
+				// The Mover locomotion adapter talks to the Mover component and its instant movement effects.
+				"Mover",
 				// URecipeSettings derives from UDeveloperSettings, which lives in this module, not Engine.
 				"DeveloperSettings",
 				// UElementDefinition::SyncMissingEntriesFromOtherElements reads every element asset in the project
@@ -80,6 +82,7 @@ public class WishCraft : ModuleRules
 			"WishCraft/Core",
 			"WishCraft/Match",
 			"WishCraft/Abilities",
+			"WishCraft/Combat",
 			"WishCraft/Delivery",
 			"WishCraft/Effects",
 			"WishCraft/Data",

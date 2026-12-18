@@ -7,10 +7,12 @@
 #include "Components/AudioComponent.h"
 #include "Core/RecipeSettings.h"
 #include "Core/WishCraft.h"
-#include "Core/WishCraftCharacter.h"
+#include "Core/Components/WishCraftCameraComponent.h"
+#include "Core/Components/WishCraftIdentityComponent.h"
 #include "Core/WishCraftPlayerController.h"
 #include "Data/RulesetDataAsset.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
@@ -272,10 +274,12 @@ FLinearColor AWishCraftGameState::GetPlayerColor(int32 Index) const
 		return FLinearColor::White;
 	}
 
-	// The pawn owns the palette the body is painted with, so the card reads the same values rather than a copy.
-	const AWishCraftCharacter* Character = Ordered[Index] ? Cast<AWishCraftCharacter>(Ordered[Index]->GetPawn()) : nullptr;
+	// The pawn's identity component owns the palette the body is painted with, so the card reads the same values
+	// rather than a copy. Read through the component so either pawn type answers.
+	const APawn* Pawn = Ordered[Index] ? Ordered[Index]->GetPawn() : nullptr;
+	const UWishCraftIdentityComponent* Identity = Pawn ? Pawn->FindComponentByClass<UWishCraftIdentityComponent>() : nullptr;
 
-	return Character ? Character->GetPlayerTint() : FLinearColor::White;
+	return Identity ? Identity->GetPlayerTint() : FLinearColor::White;
 }
 
 FText AWishCraftGameState::GetPlayerDeviceName(int32 Index) const
@@ -396,6 +400,25 @@ bool AWishCraftGameState::IsSharedCameraAvailable() const
 	return PlayerArray.Num() == 2;
 }
 
+APawn* AWishCraftGameState::GetOpponentPawn(const APawn* OfPawn) const
+{
+	if (!OfPawn)
+	{
+		return nullptr;
+	}
+
+	for (APlayerState* Player : PlayerArray)
+	{
+		APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+		if (Pawn && Pawn != OfPawn)
+		{
+			return Pawn;
+		}
+	}
+
+	return nullptr;
+}
+
 void AWishCraftGameState::RefreshLocalCameras()
 {
 	UWorld* World = GetWorld();
@@ -414,9 +437,12 @@ void AWishCraftGameState::RefreshLocalCameras()
 			continue;
 		}
 
-		if (AWishCraftCharacter* Character = Cast<AWishCraftCharacter>(PlayerController->GetPawn()))
+		if (APawn* Pawn = PlayerController->GetPawn())
 		{
-			Character->RefreshCamera();
+			if (UWishCraftCameraComponent* CameraMode = Pawn->FindComponentByClass<UWishCraftCameraComponent>())
+			{
+				CameraMode->RefreshCamera();
+			}
 		}
 	}
 }

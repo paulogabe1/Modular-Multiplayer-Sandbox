@@ -73,13 +73,10 @@ public:
 	 * Plays the caster's cast clip on every machine. Separate from the effect above rather than folded into it,
 	 * because the effect is skipped for a delivery with no cast system authored and the body should still move.
 	 *
-	 * FacingYaw travels with it so each machine holds the body on the aim for the length of the clip; the shot
-	 * leaves along the view, and a body facing its movement direction would animate the other way.
-	 *
 	 * Cosmetic only, so Unreliable on the same terms: a dropped packet costs a visual and never a rule.
 	 */
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastPlayCastAnimation(EDelivery Delivery, float FacingYaw, EElement Element);
+	void MulticastPlayCastAnimation(EDelivery Delivery, EElement Element);
 
 protected:
 	virtual void BeginPlay() override;

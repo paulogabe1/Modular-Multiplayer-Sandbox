@@ -16,9 +16,11 @@ namespace
 	FString RecipeServiceBaseDir()
 	{
 #if WITH_EDITOR
-		return FPaths::ProjectDir();
+		// 5.9 reports the project directory relative to the editor binary (../../..). Resolve it to an absolute path:
+		// cmd /c and CreateProc's working directory must not depend on where the editor was started from.
+		return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
 #else
-		return FPaths::GetPath(FPlatformProcess::ExecutablePath()) + TEXT("/");
+		return FPaths::ConvertRelativePathToFull(FPaths::GetPath(FPlatformProcess::ExecutablePath()) + TEXT("/"));
 #endif
 	}
 
@@ -189,7 +191,8 @@ void URecipeServiceSubsystem::LaunchService()
 	// script, where it can still be run by hand.
 	if (Executable.EndsWith(TEXT(".bat")) || Executable.EndsWith(TEXT(".cmd")))
 	{
-		Arguments = FString::Printf(TEXT("/c \"%s\" %s"), *Executable, *Arguments);
+		// /s makes cmd strip only the outer pair, so the quoted script path survives spaces (e.g. "Unreal Projects").
+		Arguments = FString::Printf(TEXT("/d /s /c \"\"%s\" %s\""), *Executable, *Arguments);
 		Executable = FPlatformMisc::GetEnvironmentVariable(TEXT("COMSPEC"));
 		if (Executable.IsEmpty())
 		{
@@ -218,11 +221,14 @@ void URecipeServiceSubsystem::LaunchService()
 		}
 
 		RecipeServiceProcess().bClaimed = true;
+		bReportedProcessExit = false;
 		UE_LOG(LogRecipe, Log, TEXT("Started the composition service (pid %u), waiting up to %.0fs for %s."),
 			ProcessId, Settings.RecipeServiceStartupTimeout, *HealthURL);
+		UE_LOG(LogRecipe, Log, TEXT("Service launcher: %s %s (working dir %s)"), *Executable, *Arguments, *WorkingDirectory);
 	}
 
 	SecondsWaited = 0.f;
+	bStartupTimedOut = false;
 	PollHandle = FTSTicker::GetCoreTicker().AddTicker(
 		FTickerDelegate::CreateUObject(this, &ThisClass::PollStartup), 0.5f);
 }
@@ -238,15 +244,27 @@ bool URecipeServiceSubsystem::PollStartup(float DeltaSeconds)
 
 	SecondsWaited += DeltaSeconds;
 
-	// The model imports torch and loads its checkpoint on startup, so this wait is seconds long and the game must
-	// keep running through it; requests made before it ends fall back on their own.
-	if (SecondsWaited > URecipeSettings::Get().RecipeServiceStartupTimeout)
+	// If the launcher we started has already exited and the service still is not answering, say so with its exit code
+	// once: a hidden cmd that fails to run the script otherwise looks exactly like a service that is slow to load.
+	FRecipeServiceProcess& Process = RecipeServiceProcess();
+	if (!bReportedProcessExit && Process.Handle.IsValid() && !FPlatformProcess::IsProcRunning(Process.Handle))
 	{
+		int32 ReturnCode = 0;
+		FPlatformProcess::GetProcReturnCode(Process.Handle, &ReturnCode);
+		bReportedProcessExit = true;
+		UE_LOG(LogRecipe, Warning, TEXT("Composition service launcher exited with code %d before the service answered."), ReturnCode);
+	}
+
+	// The model imports torch and loads its checkpoint on startup, so this wait is seconds long and the game must
+	// keep running through it; requests made before it ends fall back on their own. A cold start on a slow disk can
+	// outlast the timeout, so after reporting it keep probing at the same cadence: a service that finally answers
+	// still marks itself ready rather than staying "not ready" for the rest of the session.
+	if (!bStartupTimedOut && SecondsWaited > URecipeSettings::Get().RecipeServiceStartupTimeout)
+	{
+		bStartupTimedOut = true;
 		UE_LOG(LogRecipe, Error, TEXT("Composition service did not answer %s within %.0fs; typed rules will fall ")
-			TEXT("back to the keyword parser."), *HealthURL, SecondsWaited);
+			TEXT("back to the keyword parser while it is still starting."), *HealthURL, SecondsWaited);
 		OnServiceStateChanged.Broadcast(false);
-		PollHandle.Reset();
-		return false;
 	}
 
 	QueryHealth();
@@ -264,6 +282,7 @@ void URecipeServiceSubsystem::ShutdownService()
 	bServiceReady = false;
 	bStartRequested = false;
 	bLaunchAttempted = false;
+	bStartupTimedOut = false;
 
 	// Only a service this run started is stopped. One that was already answering belongs to whoever started it.
 	FRecipeServiceProcess& Process = RecipeServiceProcess();

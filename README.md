@@ -2,7 +2,7 @@
 
 **Type a rule, and the match changes.**
 
-WishCraft is a two-player arena game built in Unreal Engine 5.8. Instead of picking from a fixed list of powers, you write what you want in plain English and a local machine learning model builds the ability with predefined modules and functionality. Typing "fireballs", "turn invisible" or "ice shield" becomes a real ability for both players for the rest of the match.
+WishCraft is a two-player arena game built in Unreal Engine 5.9. Instead of picking from a fixed list of powers, you write what you want in plain English and a local machine learning model builds the ability with predefined modules and functionality. Typing "fireballs", "turn invisible" or "ice shield" becomes a real ability for both players for the rest of the match.
 
 ## How it plays
 
@@ -41,12 +41,14 @@ The shared framing camera frames both duelists, so it only takes over the view w
 match. With one player, or more than two, every screen uses the third-person follow camera, and aiming follows that
 camera too.
 
+See [Mover Cast Animation](Docs/CastAnimation.md) for the playable character's cast setup and tuning.
+
 The pause menu freezes the game only when you are playing alone. In an online match it is an overlay and the match
 keeps running.
 
 ## Running it
 
-**Requirements:** Unreal Engine 5.8, and Python 3.12 for the sentence service.
+**Requirements:** Unreal Engine 5.9, and Python 3.12 for the sentence service.
 
 1. Open `WishCraft.uproject`. The game starts from `Lvl_FrontEnd`.
 2. Set up the sentence service once, from the project folder:
@@ -72,28 +74,40 @@ Package from **Platforms > Windows > Package Project**. The packaging settings a
 Shipping configuration, cooking `Lvl_FrontEnd`, `Lvl_ThirdPerson`, `Lvl_Arena` and `Lvl_ArenaDressed`.
 
 The sentence service ships with the build. `WishCraft.Build.cs` copies the files it needs at runtime (the Python
-modules `serve.py` imports, `catalogue.json`, `recipe_labels.json`, `model.pt`, `model_recipes.pt`, `requirements.txt`
-and `run_service.bat`) to `WishCraft/Binaries/Win64/Tools/intent_model/` inside the package, next to the executable,
-which is where a packaged build looks for it. Training data and old checkpoints are left out.
+modules `serve.py` imports, `catalogue.json`, `recipe_labels.json`, `model.pt`, `model_recipes.pt`, `requirements.txt`,
+`run_service.bat` and `setup_service.bat`) to `WishCraft/Binaries/Win64/Tools/intent_model/` inside the package, next
+to the executable, which is where a packaged build looks for it. **Setup Model Service.bat** is copied to that same
+folder, one level up beside the executable. Training data and old checkpoints are left out.
 
 Python does not ship. The machine that **hosts** needs Python 3.12 with the packages in `requirements.txt` (only the
-host needs it, because only the host can type rules). `run_service.bat` uses the first of these it finds:
+host needs it, because only the host can type rules). Run **Setup Model Service.bat**, which ships beside the game
+executable, once on that machine:
+
+```
+Setup Model Service.bat
+```
+
+It downloads `uv`, creates the environment at `%LOCALAPPDATA%\WishCraft\intent_service\.venv`, installs
+`requirements.txt`, then starts the service once and checks it answers. Nothing is written inside the game folder, so
+a copied build stays portable. Pass `--silent` to run it without prompts.
+
+`run_service.bat` picks the first Python it finds:
 
 1. the project's `.venv` (when run from the project),
 2. a `.venv` next to `run_service.bat`,
-3. Python 3.12 through the `py` launcher,
-4. `python` on the PATH.
+3. the environment `Setup Model Service.bat` created in `%LOCALAPPDATA%`,
+4. Python 3.12 through the `py` launcher,
+5. `python` on the PATH.
 
-The simplest setup is a `.venv` inside the shipped folder:
+In a package the service logs to `logs\intent_service.log` in that folder, falling back to
+`%LOCALAPPDATA%\WishCraft\intent_service\logs`. Without a working Python, the build still plays and typed rules fall
+back to the phrase book once the 90 second startup wait runs out.
 
-```
-cd <package>\Windows\WishCraft\Binaries\Win64\Tools\intent_model
-uv venv --python 3.12 .venv
-uv pip install -r requirements.txt
-```
-
-In a package the service logs to `logs\intent_service.log` in that folder. Without a working Python, the build still
-plays and typed rules fall back to the phrase book once the 30 second startup wait runs out.
+Repackaging needs nothing beyond **Package Project**: the service files are copied by
+`Source/WishCraft/WishCraft.Build.cs`, so a retrained `model_recipes.pt` or an edited `serve.py` is picked up on the
+next package. Two things are manual. A **new** Python module that `serve.py` imports has to be added to `ServiceFiles`
+in that file, and a changed `requirements.txt` needs the `%LOCALAPPDATA%` environment deleted so the setup script
+rebuilds it.
 
 ## How sentences become abilities
 

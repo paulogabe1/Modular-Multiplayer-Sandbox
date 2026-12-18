@@ -15,6 +15,7 @@
 class AController;
 class UPointLightComponent;
 class UProjectileMovementComponent;
+class UProjectileHomingComponent;
 class USphereComponent;
 class UStaticMeshComponent;
 class UNiagaraComponent;
@@ -37,6 +38,10 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
 	TObjectPtr<UProjectileMovementComponent> ProjectileMovement;
+
+	/** Bends the flight a little toward the opposing player while it is in the air. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
+	TObjectPtr<UProjectileHomingComponent> HomingComponent;
 
 	/**
 	 * Carried by the launch call so the spawned settings stay in one place. The recipe's effect list is what

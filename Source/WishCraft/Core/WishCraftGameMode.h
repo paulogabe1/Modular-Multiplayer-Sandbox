@@ -51,6 +51,9 @@ protected:
 
 	virtual void BeginPlay() override;
 
+	/** Places players on the PlayerStart farthest from the other players so they never share a corner. */
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+
 	/** Timer callback wrapper so each pending respawn keeps its own handle */
 	void HandleRespawn(APlayerController* PlayerController);
 };

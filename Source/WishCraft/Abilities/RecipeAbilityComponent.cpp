@@ -14,7 +14,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Core/RecipeSettings.h"
-#include "Core/WishCraftCharacter.h"
+#include "Core/Components/WishCraftCastAnimationComponent.h"
 #include "UI/WorldLabelWidget.h"
 
 URecipeAbilityComponent::URecipeAbilityComponent()
@@ -191,16 +191,9 @@ bool URecipeAbilityComponent::ActivateSlotOnServer(int32 Slot)
 		return false;
 	}
 
-	// The body faces its movement direction while a shot flies along the controller's view, so the aim travels with
-	// the cast: every machine holds the body on the shot for as long as the clip runs. Resolved by the same rule the
-	// projectile and its muzzle effect were aimed by, so all three agree. Only the yaw, since a character stays upright.
-	const float CastFacingYaw = Recipe.Delivery == EDelivery::Projectile
-		? UProjectileDelivery::ResolveAimRotation(Owner, Owner->GetActorLocation()).Yaw
-		: Owner->GetActorRotation().Yaw;
-
 	// The body's half of the cast, and before any effect, so the arm is already moving when the projectile
 	// leaves it. Animated independently of the cosmetics asset: a delivery with no cast system still moves.
-	MulticastPlayCastAnimation(Recipe.Delivery, CastFacingYaw, Recipe.Element);
+	MulticastPlayCastAnimation(Recipe.Delivery, Recipe.Element);
 
 	// Cosmetic only, and after Execute on purpose: the outcome is already decided, so the effect can be wrong
 	// without a rule being wrong. One system per delivery, recoloured from element data, is what keeps
@@ -338,12 +331,14 @@ void URecipeAbilityComponent::MulticastPlayCastEffect_Implementation(EDelivery D
 	}
 }
 
-void URecipeAbilityComponent::MulticastPlayCastAnimation_Implementation(EDelivery Delivery, float FacingYaw,
-	EElement Element)
+void URecipeAbilityComponent::MulticastPlayCastAnimation_Implementation(EDelivery Delivery, EElement Element)
 {
-	// The character owns the mesh, the clips, the slot name and the sounds; the component only knows what was cast.
-	if (AWishCraftCharacter* Character = Cast<AWishCraftCharacter>(GetOwner()))
+	// The cast component owns the mesh, the clips, the slot name and the sounds; the ability only knows what was cast.
+	if (AActor* Owner = GetOwner())
 	{
-		Character->PlayCastAnimation(Delivery, FacingYaw, Element);
+		if (UWishCraftCastAnimationComponent* CastAnimations = Owner->FindComponentByClass<UWishCraftCastAnimationComponent>())
+		{
+			CastAnimations->PlayCastAnimation(Delivery, Element);
+		}
 	}
 }

@@ -6,10 +6,11 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/RecipeSettings.h"
-#include "Core/WishCraftCharacter.h"
+#include "Core/Components/WishCraftCombatFeedbackComponent.h"
 #include "Data/RecipeDefinitions.h"
 #include "Data/RulesetDataAsset.h"
 #include "Delivery/DeliveryBehavior.h"
+#include "Delivery/ProjectileHomingComponent.h"
 #include "Effects/RecipeEffectRunner.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -61,6 +62,8 @@ ARecipeProjectile::ARecipeProjectile()
 	ProjectileMovement->ProjectileGravityScale = 0.f;
 	ProjectileMovement->bRotationFollowsVelocity = true;
 	ProjectileMovement->bShouldBounce = false;
+
+	HomingComponent = CreateDefaultSubobject<UProjectileHomingComponent>(TEXT("Homing"));
 }
 
 void ARecipeProjectile::BeginPlay()
@@ -289,10 +292,13 @@ void ARecipeProjectile::Explode(AActor* DirectHitActor)
 
 	// The impact is played by the caster: an RPC sent from this actor is queued on its channel and thrown away
 	// when the destroy below closes that channel in the same frame.
-	if (AWishCraftCharacter* Caster = Cast<AWishCraftCharacter>(GetOwner()))
+	if (AActor* Caster = GetOwner())
 	{
-		Caster->MulticastPlayDeliveryImpact(GetActorLocation(), GetActorRotation(), Recipe.Delivery,
-			Recipe.Element, Recipe.Form, ImpactShakeScale);
+		if (UWishCraftCombatFeedbackComponent* CasterFeedback = Caster->FindComponentByClass<UWishCraftCombatFeedbackComponent>())
+		{
+			CasterFeedback->MulticastPlayDeliveryImpact(GetActorLocation(), GetActorRotation(), Recipe.Delivery,
+				Recipe.Element, Recipe.Form, ImpactShakeScale);
+		}
 	}
 
 	Destroy();

@@ -7,7 +7,9 @@
 #include "Core/WishCraft.h"
 #include "Core/WishCraftGameState.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Match/HealthComponent.h"
 #include "TimerManager.h"
 
@@ -38,6 +40,51 @@ void AWishCraftGameMode::BeginPlay()
 	{
 		WishGameState->ServerResetScores(MaxRounds);
 	}
+}
+
+AActor* AWishCraftGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	TArray<AActor*> PlayerStarts;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), APlayerStart::StaticClass(), PlayerStarts);
+	if (PlayerStarts.IsEmpty())
+	{
+		return Super::ChoosePlayerStart_Implementation(Player);
+	}
+
+	PlayerStarts.Sort([](const AActor& A, const AActor& B)
+	{
+		const FVector LA = A.GetActorLocation();
+		const FVector LB = B.GetActorLocation();
+		return LA.X != LB.X ? LA.X < LB.X : LA.Y < LB.Y;
+	});
+
+	AActor* BestStart = PlayerStarts[0];
+	float BestScore = -TNumericLimits<float>::Max();
+	bool bHasOtherPawn = false;
+	for (AActor* Start : PlayerStarts)
+	{
+		float NearestOther = TNumericLimits<float>::Max();
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* OtherController = It->Get();
+			if (!OtherController || OtherController == Player)
+			{
+				continue;
+			}
+			if (APawn* OtherPawn = OtherController->GetPawn())
+			{
+				NearestOther = FMath::Min(NearestOther, FVector::Dist2D(OtherPawn->GetActorLocation(), Start->GetActorLocation()));
+				bHasOtherPawn = true;
+			}
+		}
+		const float Score = bHasOtherPawn ? NearestOther : -Start->GetActorLocation().X;
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			BestStart = Start;
+		}
+	}
+	return BestStart;
 }
 
 void AWishCraftGameMode::HandlePlayerDeath(APawn* DeadPawn, AActor* Killer)

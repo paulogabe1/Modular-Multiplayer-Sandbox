@@ -65,4 +65,6 @@ private:
 	bool bHealthInFlight = false;
 	bool bLaunchAttempted = false;
 	bool bStartRequested = false;
+	bool bStartupTimedOut = false;
+	bool bReportedProcessExit = false;
 };

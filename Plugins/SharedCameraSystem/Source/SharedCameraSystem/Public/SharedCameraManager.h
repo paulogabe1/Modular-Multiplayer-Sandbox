@@ -30,6 +30,9 @@ public:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerSetPlayer(AActor* Player);
 
+	UFUNCTION(BlueprintPure)
+	TArray<AActor*> GetPlayers() { return Players; }
+
 protected:
 	virtual void BeginPlay() override;
 
