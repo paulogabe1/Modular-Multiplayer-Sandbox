@@ -57,6 +57,7 @@ void ASharedCameraManager::BeginPlay()
 	Super::BeginPlay();
 
 	PreviousDesiredLength = SpringArmComp->TargetArmLength;
+	PreviousLagSpeed = SpringArmLengthLagSpeed;
 
 	bDefaultEnableCameraRotationLag = SpringArmComp->bEnableCameraRotationLag;
 
@@ -107,10 +108,34 @@ void ASharedCameraManager::Tick(float DeltaTime)
 		Players.RemoveAll([](const auto& Player) { return !IsValid(Player); });
 	}
 
+	if (bHandoffActive)
+	{
+		HandoffElapsed += FMath::Max(DeltaTime, 0.f);
+		const float Duration = FMath::Max(HandoffReframeSeconds, 0.f);
+		const float T = Duration > UE_KINDA_SMALL_NUMBER ? FMath::Clamp(HandoffElapsed / Duration, 0.f, 1.f) : 1.f;
+		// Smootherstep: zero velocity and zero acceleration at both ends, so the handoff has no kick at the cut and
+		// settles onto the regular framing without overshoot.
+		HandoffAlpha = T * T * T * (T * (T * 6.f - 15.f) + 10.f);
+	}
+
 	// A client can still hold an entry the server has dropped, so check the pair before reading it.
 	if (Players.Num() >= 2 && IsValid(Players[0]) && IsValid(Players[1]))
 	{
 		CalculateVal();
+	}
+
+	if (bHandoffActive)
+	{
+		if (HandoffShotFOV > 0.f && CameraComp)
+		{
+			CameraComp->SetFieldOfView(FMath::Lerp(HandoffShotFOV, HandoffBaseFOV, HandoffAlpha));
+		}
+		if (HandoffAlpha >= 1.f)
+		{
+			bHandoffActive = false;
+			HandoffElapsed = 0.f;
+			HandoffAlpha = 0.f;
+		}
 	}
 }
 
@@ -157,6 +182,79 @@ void ASharedCameraManager::CalculateVal()
 	}
 }
 
+bool ASharedCameraManager::HasActivePair() const
+{
+	return Players.Num() >= 2 && IsValid(Players[0]) && IsValid(Players[1]);
+}
+
+void ASharedCameraManager::ContinueFromCameraPose(const FVector& CameraLocation, const FRotator& CameraRotation, float CameraFOV)
+{
+	if (!DefaultSceneRoot || !SpringArmComp)
+	{
+		return;
+	}
+
+	// The regular calculation pivots on the root, at the midpoint of the framed pair (+ height). Aim the root from the
+	// shot camera toward that pivot rather than taking the shot camera's own yaw: anchored shots look at their frozen
+	// shot anchor, not at the live midpoint, so the shot's yaw can fall on the wrong side of the perpendicular (the
+	// line where both equilibria are equally far away). The edge-rotation controller would then carry the camera
+	// round to the far equilibrium instead of the nearest one.
+	FVector PivotLocation = DefaultSceneRoot->GetComponentLocation();
+	if (HasActivePair())
+	{
+		PivotLocation = (Players[0]->GetActorLocation() + Players[1]->GetActorLocation()) * 0.5f + FVector(0.f, 0.f, Height);
+	}
+	const FRotator ShotRotation = CameraRotation.GetNormalized();
+	const FVector ToPivot = PivotLocation - CameraLocation;
+	const float SeedYaw = ToPivot.SizeSquared2D() > 1.f ? ToPivot.Rotation().Yaw : ShotRotation.Yaw;
+	const float SeedLength = FMath::Max(FVector::Dist(PivotLocation, CameraLocation), 1.f);
+	const FVector SeedOrigin = CameraLocation + ShotRotation.Vector() * SeedLength;
+
+	DefaultSceneRoot->SetWorldLocation(PivotLocation);
+	DefaultSceneRoot->SetWorldRotation(FRotator(0.f, SeedYaw, 0.f));
+
+	// The handoff eases the spring arm's targets from the shot pose to the regular framing over HandoffReframeSeconds
+	// instead of stepping them: a first-order lag fed a step starts at its fastest, which is the kick at the cut. The
+	// targets start on the values that reproduce the shot pose (so the spring arm's own lag has zero error and zero
+	// initial velocity) and end on the regular framing, and the spring arm's lag smooths the eased targets further.
+	bHandoffActive = true;
+	HandoffElapsed = 0.f;
+	HandoffAlpha = 0.f;
+	HandoffSeedOrigin = SeedOrigin;
+	HandoffSeedRotation = ShotRotation;
+	HandoffSeedLength = SeedLength;
+	HandoffBaseTargetOffset = SpringArmComp->TargetOffset;
+	HandoffBaseFOV = CameraComp ? CameraComp->FieldOfView : 90.f;
+	HandoffShotFOV = CameraFOV;
+	if (HandoffShotFOV > 0.f && CameraComp)
+	{
+		CameraComp->SetFieldOfView(HandoffShotFOV);
+	}
+
+	// Seed every input at its shot-pose value, so the handoff frame reads the shot pose whatever order this manager
+	// and the camera/spring arm tick in, and the first regular tick starts from rest.
+	SpringArmComp->SetWorldRotation(ShotRotation);
+	const FVector SeedArmLocation = DefaultSceneRoot->GetComponentLocation()
+		+ DefaultSceneRoot->GetComponentQuat().RotateVector(SpringArmComp->GetRelativeLocation());
+	SpringArmComp->TargetOffset = SeedOrigin - SeedArmLocation;
+	SpringArmComp->TargetArmLength = SeedLength;
+	PreviousDesiredLength = SeedLength;
+	PreviousLagSpeed = SpringArmLengthLagSpeed;
+
+	SpringArmComp->PreviousDesiredRot = ShotRotation;
+	SpringArmComp->PreviousDesiredLoc = SeedOrigin;
+	SpringArmComp->PreviousArmOrigin = SpringArmComp->PreviousDesiredLoc;
+
+	// Compute the arm's endpoint now with a zero time step: the lag state stays on the seed and the camera already
+	// reads the shot pose this frame, whatever order this manager and the caller tick in.
+	SpringArmComp->TickComponent(0.f, LEVELTICK_All, nullptr);
+}
+
+void ASharedCameraManager::SetMeleeAttacking(bool bAttacking)
+{
+	bIsMeleeAttacking = bAttacking;
+}
+
 void ASharedCameraManager::SetCameraPosition()
 {
 	/** Positioning of the DefaultSceneRoot */
@@ -182,6 +280,28 @@ void ASharedCameraManager::SetCameraPosition()
 	                                                 GlobalDistanceFactor);
 
 	float DesiredLength = P1ToP2CenterLength + SpringArmLength;
+
+	if (bHandoffActive)
+	{
+		// Ease the arm's rotation target, origin target (through TargetOffset) and length target from the shot pose
+		// to the regular framing. At alpha 1 these equal the regular values, so the regular calculation takes over
+		// without a step. The origin target is blended in world space, so the root moving to the pair midpoint on
+		// the first tick (or the players moving under it) never turns into a step in the arm's origin target.
+		const FRotator RegularRotation(SpringPitch, DefaultSceneRoot->GetComponentRotation().Yaw, 0.f);
+		const FQuat BlendedRotation = FQuat::Slerp(HandoffSeedRotation.Quaternion(), RegularRotation.Quaternion(), HandoffAlpha);
+		SpringArmComp->SetWorldRotation(BlendedRotation);
+		const FVector ArmLocation = DefaultSceneRoot->GetComponentLocation()
+			+ DefaultSceneRoot->GetComponentQuat().RotateVector(SpringArmComp->GetRelativeLocation());
+		const FVector RegularArmOrigin = ArmLocation + HandoffBaseTargetOffset;
+		SpringArmComp->TargetOffset = FMath::Lerp(HandoffSeedOrigin, RegularArmOrigin, HandoffAlpha) - ArmLocation;
+		DesiredLength = FMath::Lerp(HandoffSeedLength, DesiredLength, HandoffAlpha);
+	}
+	else
+	{
+		SpringArmComp->SetRelativeRotation(FRotator(SpringPitch, 0.f, 0.f));
+		SpringArmComp->TargetOffset = HandoffBaseTargetOffset;
+	}
+
 	SetSpringArmLength(DesiredLength);
 }
 
@@ -254,7 +374,10 @@ void ASharedCameraManager::SetP1RelativeVal()
 
 FVector ASharedCameraManager::GetRelativeCameraPosition() const
 {
-	return SpringArmComp->GetComponentLocation() + SpringArmComp->GetForwardVector() * -1 *
+	// TargetOffset moves the spring arm's origin (the camera's pivot point) exactly as the spring arm component
+	// applies it; the handoff uses it to hold the camera on the shot pose, and the side/reference checks below have
+	// to see the camera where it really is during that ease.
+	return SpringArmComp->GetComponentLocation() + SpringArmComp->TargetOffset + SpringArmComp->GetForwardVector() * -1 *
 		SpringArmComp->TargetArmLength;
 }
 

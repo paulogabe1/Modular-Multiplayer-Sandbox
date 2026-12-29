@@ -31,6 +31,7 @@ Every ability is checked against limits set in the game's data, so a typed rule 
 
 | Key | Action |
 | --- | --- |
+| Left mouse | Start or continue the sword combo |
 | `1` `2` `3` | Cast the ability in that slot |
 | `Tab` | Open the rule panel |
 | `F3` | Toggle the shared framing camera (two-player matches only) |
@@ -42,6 +43,7 @@ match. With one player, or more than two, every screen uses the third-person fol
 camera too.
 
 See [Mover Cast Animation](Docs/CastAnimation.md) for the playable character's cast setup and tuning.
+For combo authoring, Combo Window slowdown, blade traces, and the two MegaCombo6 movement variants, see [Sword Combat](Docs/SwordCombat.md).
 
 The pause menu freezes the game only when you are playing alone. In an online match it is an overlay and the match
 keeps running.
@@ -117,7 +119,7 @@ anything outside the allowed ranges.
 
 ## Not done yet
 
-- Melee and placed (trap-style) abilities exist as options but have no behaviour yet.
+- Melee and placed (trap-style) delivery for typed abilities have no behaviour yet.
 - The HUD has no cooldown display.
 - The shared camera and its lock-on aim need exactly two players; any other count uses the third-person camera.
 - On the title screen, `Esc` does not close the Options panel; use its Back button.

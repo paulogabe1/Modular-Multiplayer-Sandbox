@@ -9,14 +9,17 @@
 #include "Core/Components/WishCraftCombatFeedbackComponent.h"
 #include "Core/Components/WishCraftLocomotionComponent.h"
 #include "Core/WishCraftGameMode.h"
+#include "DefaultMovementSet/LayeredMoves/AnimRootMotionLayeredMove.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/HealthComponent.h"
 #include "MoverComponent.h"
 #include "NiagaraFunctionLibrary.h"
+#include "PhysicsControlComponent.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
+#include "UObject/UnrealType.h"
 
 UWishCraftDeathComponent::UWishCraftDeathComponent()
 {
@@ -64,6 +67,11 @@ void UWishCraftDeathComponent::HandleDeath(AActor* Killer)
 	{
 		Locomotion->StopMovement(true);
 	}
+	if (UMoverComponent* Mover = Owner->FindComponentByClass<UMoverComponent>())
+	{
+		// A reaction montage still carrying the body would keep applying its root motion to the capsule after death.
+		Mover->CancelFeaturesWithTag(Mover_AnimRootMotion_Montage);
+	}
 
 	// Chosen here so every machine plays the same fall.
 	const int32 DeathAnimIndex = DeathAnimations.Num() > 0
@@ -95,6 +103,10 @@ void UWishCraftDeathComponent::MulticastDeathFeedback_Implementation(int32 Death
 	if (UWishCraftLocomotionComponent* Locomotion = UWishCraftLocomotionComponent::Find(Owner))
 	{
 		Locomotion->StopMovement(true);
+	}
+	if (UMoverComponent* Mover = Owner->FindComponentByClass<UMoverComponent>())
+	{
+		Mover->CancelFeaturesWithTag(Mover_AnimRootMotion_Montage);
 	}
 
 	// The corpse keeps the pose; a pending flinch restore must not pull the AnimBP back over it.
@@ -160,7 +172,32 @@ void UWishCraftDeathComponent::EnterDeathRagdoll()
 		// Leave the Mover and its NetworkPrediction backend running so replication stays intact, but
 		// cancel gravity: with the capsule no longer colliding, the root would otherwise free-fall
 		// forever after the ragdoll starts, dragging the camera through the floor with it.
+		Mover->CancelFeaturesWithTag(Mover_AnimRootMotion_Montage);
 		Mover->SetGravityOverride(true, FVector::ZeroVector);
+	}
+
+	// The GASP Kinematic profile (BP_CombatAdvancedCharacter overrides the default with it so hit reactions keep
+	// the body kinematic) applies Kinematic body modifiers that call SetInstanceSimulatePhysics(false) every tick.
+	// Left active, they immediately undo the simulation enabled below and freeze the corpse in its last pose.
+	// Invoke the Ragdoll profile the same way TriggerRagdoll does, then turn the active-ragdoll springs off so the
+	// corpse falls limp instead of being torqued toward a ragdoll animation pose.
+	if (UFunction* SetPhysicsProfile = Owner->FindFunction(FName(TEXT("SetPhysicsProfile"))))
+	{
+		TArray<uint8> Parms;
+		Parms.SetNumZeroed(SetPhysicsProfile->ParmsSize);
+		for (TFieldIterator<FProperty> It(SetPhysicsProfile); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+		{
+			if (FNameProperty* NameProperty = CastField<FNameProperty>(*It);
+				NameProperty && NameProperty->GetName() == TEXT("PhysicsProfile"))
+			{
+				NameProperty->SetPropertyValue_InContainer(Parms.GetData(), FName(TEXT("Ragdoll")));
+			}
+		}
+		Owner->ProcessEvent(SetPhysicsProfile, Parms.GetData());
+	}
+	if (UPhysicsControlComponent* PhysicsControl = Owner->FindComponentByClass<UPhysicsControlComponent>())
+	{
+		PhysicsControl->SetControlsInSetEnabled(FName(TEXT("ParentSpace")), false);
 	}
 
 	// Stop blocking with the shape the body was standing in, or it hangs on its own capsule.

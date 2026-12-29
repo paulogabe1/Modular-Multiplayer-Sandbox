@@ -17,6 +17,24 @@ UWishCraftLocomotionComponent* UWishCraftLocomotionComponent::Find(const AActor*
 	return Actor ? Actor->FindComponentByClass<UWishCraftLocomotionComponent>() : nullptr;
 }
 
+void UWishCraftLocomotionComponent::FaceToward(const FVector& WorldLocation)
+{
+	AActor* Owner = GetOwner();
+	if (!Owner)
+	{
+		return;
+	}
+
+	FVector ToTarget = WorldLocation - Owner->GetActorLocation();
+	ToTarget.Z = 0.0;
+	if (ToTarget.IsNearlyZero())
+	{
+		return;
+	}
+
+	Owner->SetActorRotation(FRotator(0.f, ToTarget.Rotation().Yaw, 0.f));
+}
+
 const AActor* UWishCraftLocomotionComponent::GetActiveSharedCamera(const AController* Controller)
 {
 	const APlayerController* PlayerController = Cast<APlayerController>(Controller);

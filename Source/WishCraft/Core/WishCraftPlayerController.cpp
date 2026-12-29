@@ -5,6 +5,8 @@
 #include "Abilities/AbilityLoadoutManager.h"
 #include "Abilities/RecipeTypes.h"
 #include "Blueprint/UserWidget.h"
+#include "Camera/WishCraftCinematicCameraSubsystem.h"
+#include "Combat/SwordCombatComponent.h"
 #include "Core/RecipeSettings.h"
 #include "Core/WishCraft.h"
 #include "Core/WishCraftGameMode.h"
@@ -732,6 +734,65 @@ void AWishCraftPlayerController::TextVFX(const FString& Text)
 	{
 		UE_LOG(LogSandbox, Warning, TEXT("TextVFX could not spawn: no world label class "
 			"(Project Settings > Game > WishCraft Recipes > World Label Class)."));
+	}
+}
+
+void AWishCraftPlayerController::CinematicShot(const FString& ShotName)
+{
+	if (ShotName.TrimStartAndEnd().IsEmpty() || !IsLocalController())
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	UWishCraftCinematicCameraSubsystem* Cinematics = World ? World->GetSubsystem<UWishCraftCinematicCameraSubsystem>() : nullptr;
+	if (!Cinematics)
+	{
+		return;
+	}
+
+	if (!Cinematics->PreviewShot(FName(*ShotName.TrimStartAndEnd()), this))
+	{
+		UE_LOG(LogWishCraft, Warning, TEXT("CinematicShot: no shot named '%s' in the shared camera's CinematicShots data asset."), *ShotName);
+	}
+}
+
+void AWishCraftPlayerController::CinematicShotStop()
+{
+	UWorld* World = GetWorld();
+	if (UWishCraftCinematicCameraSubsystem* Cinematics = World ? World->GetSubsystem<UWishCraftCinematicCameraSubsystem>() : nullptr)
+	{
+		Cinematics->StopAllShots();
+	}
+}
+
+void AWishCraftPlayerController::SwordCombo(const FString& ComboName)
+{
+	APawn* MyPawn = GetPawn();
+	USwordCombatComponent* Combat = MyPawn ? MyPawn->FindComponentByClass<USwordCombatComponent>() : nullptr;
+	if (!Combat)
+	{
+		return;
+	}
+
+	const FString Name = ComboName.TrimStartAndEnd();
+	FName FirstAction;
+	if (Name.Equals(TEXT("Backup"), ESearchCase::IgnoreCase) || Name.Equals(TEXT("Current"), ESearchCase::IgnoreCase))
+	{
+		FirstAction = FName(TEXT("LightSlash"));
+	}
+	else if (Name.Equals(TEXT("Mega"), ESearchCase::IgnoreCase) || Name.Equals(TEXT("Default"), ESearchCase::IgnoreCase))
+	{
+		FirstAction = FName(TEXT("MegaCombo1"));
+	}
+	else
+	{
+		FirstAction = FName(*Name);
+	}
+
+	if (!Combat->SetActiveCombo(FirstAction))
+	{
+		UE_LOG(LogWishCraft, Warning, TEXT("SwordCombo: '%s' is not an attack action in the combat data."), *Name);
 	}
 }
 

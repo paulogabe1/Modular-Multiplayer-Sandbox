@@ -7,6 +7,8 @@
 #include "Curves/CurveFloat.h"
 #include "SharedCameraManager.generated.h"
 
+class UPrimaryDataAsset;
+
 UENUM(BlueprintType)
 enum class ESharedCameraType : uint8
 {
@@ -32,6 +34,36 @@ public:
 
 	UFUNCTION(BlueprintPure)
 	TArray<AActor*> GetPlayers() { return Players; }
+
+	/** The shared cinematic shot library assigned to this camera. */
+	UPrimaryDataAsset* GetCinematicShots() const { return CinematicShots; }
+
+	/**
+	 * Continues this camera from another camera pose with no blend (for example the last beat of a Level Sequence
+	 * shot). The rig is aimed from the given camera position toward its pivot (the pair midpoint, or the root when no
+	 * pair is registered) and its spring arm state is seeded to the given pose, so the camera reads that exact pose
+	 * on the handoff frame. Over HandoffReframeSeconds the spring arm's targets (origin, rotation, arm length) and,
+	 * when CameraFOV > 0, the lens are eased from the shot pose to the regular framing with a smootherstep curve;
+	 * the spring arm's own lag carries the camera along it, so the handoff starts and ends without a velocity kick
+	 * and the camera settles on the shared framing equilibrium nearest the shot position instead of the far one.
+	 */
+	void ContinueFromCameraPose(const FVector& CameraLocation, const FRotator& CameraRotation, float CameraFOV = -1.f);
+
+	/** True while the two framed players are present and valid, which is what CalculateVal needs. */
+	bool HasActivePair() const;
+
+	/**
+	 * Turns the close-combat camera handling on or off. While it is on and the two players are within
+	 * MeleeCameraRotateDistance, overlap resolution uses the melee distance thresholds, rotation force and
+	 * arm-length lag, so the camera rotates more while a melee exchange is running. Not replicated: each machine
+	 * owns its own shared camera instance and sets this from the replicated combat state of the framed pair.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Settings|Overlap|Melee")
+	void SetMeleeAttacking(bool bAttacking);
+
+	/** True while the shared camera is in its close-combat mode. */
+	UFUNCTION(BlueprintPure, Category = "Settings|Overlap|Melee")
+	bool IsMeleeAttacking() const { return bIsMeleeAttacking; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -201,6 +233,15 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Settings|Debug")
 	bool Debug = false;
 
+	// Data asset containing the cinematic shot array this shared camera can play.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Settings|Cinematic")
+	TObjectPtr<UPrimaryDataAsset> CinematicShots;
+
+	// Seconds a handoff from ContinueFromCameraPose takes to ease the rig from the shot pose to the regular framing.
+	// The spring arm's own lags smooth this curve further; 0 switches to the regular framing at once.
+	UPROPERTY(EditAnywhere, Category = "Settings|Cinematic", meta = (ClampMin = 0, Units = "s"))
+	float HandoffReframeSeconds = 1.f;
+
 private:
 	/** Common Variables */
 	int8 IsForward; // Based on the CameraComp, where is the P1 front(1) and back(-1)
@@ -217,6 +258,17 @@ private:
 	float OverlapDistance;
 	float P1ToP2_Distance;
 	bool bArePlayersOverlapping = false;
+
+	/** Handoff from ContinueFromCameraPose: the rig's targets ease from the shot pose to the regular framing. */
+	bool bHandoffActive = false;
+	float HandoffElapsed = 0.f;
+	float HandoffAlpha = 0.f;
+	FVector HandoffSeedOrigin = FVector::ZeroVector;
+	FRotator HandoffSeedRotation = FRotator::ZeroRotator;
+	float HandoffSeedLength = 0.f;
+	FVector HandoffBaseTargetOffset = FVector::ZeroVector;
+	float HandoffShotFOV = -1.f;
+	float HandoffBaseFOV = 90.f;
 
 
 	void CalculateVal();

@@ -38,6 +38,9 @@ public:
 	/** Applies a horizontal impulse, in cm/s, to the movement system. */
 	virtual void Launch(const FVector& Impulse) {}
 
+	/** Turns the pawn in place to face WorldLocation in yaw, holding that facing once standing. */
+	virtual void FaceToward(const FVector& WorldLocation);
+
 	/** Cuts steering and jump input while locked, without stopping velocity already in effect (swings, dodges, staggers). */
 	virtual void SetInputLocked(bool bLocked) {}
 

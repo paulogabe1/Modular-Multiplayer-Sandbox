@@ -37,6 +37,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cast")
 	bool IsCastInProgress() const { return bCastInProgress; }
 
+	/** Delivery of the cast in flight. Meaningful while IsCastInProgress() is true. */
+	UFUNCTION(BlueprintPure, Category = "Cast")
+	EDelivery GetActiveCastDelivery() const { return ActiveCastDelivery; }
+
 	/**
 	 * Procedural aim warp for the cast in flight. While a cast that warps is playing, OutHandTarget is where the
 	 * right hand should be, in the avatar mesh's component space, to point the cast clip's fully stretched arm

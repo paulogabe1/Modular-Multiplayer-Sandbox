@@ -104,6 +104,26 @@ public:
 	void TextVFX(const FString& Text);
 
 	/**
+	 * Console: CinematicShot ComboEnd - plays a cinematic shot authored in the shared camera's CinematicShots data
+	 * asset on this screen only. Local preview: a look, never sent to the other machine.
+	 */
+	UFUNCTION(Exec)
+	void CinematicShot(const FString& ShotName);
+
+	/** Console: CinematicShotStop - ends any cinematic shot running on this screen. */
+	UFUNCTION(Exec)
+	void CinematicShotStop();
+
+	/**
+	 * Console: SwordCombo Backup - switches the attack chain your fighter starts from neutral.
+	 * "Mega" (default) runs the mega combo (MegaCombo1 -> MegaCombo2); "Backup" runs the original
+	 * Light Slash -> Light Slash II -> Rising Slash -> Heavy Cleave chain. Any other text is taken as an
+	 * attack ActionId in DA_SwordCombat.
+	 */
+	UFUNCTION(Exec)
+	void SwordCombo(const FString& ComboName);
+
+	/**
 	 * Console: RecipeAccept - the last composed answer was right.
 	 *
 	 * A verdict appends one line to Saved/RecipeFeedback/feedback.jsonl, the only way a human label enters

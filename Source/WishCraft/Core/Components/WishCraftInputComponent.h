@@ -85,6 +85,7 @@ protected:
 	void OnCombatGuardStarted();
 	void OnCombatGuardCompleted();
 	void OnCombatDodge();
+	void OnCombatGunFire();
 
 	UAbilityLoadoutManager* GetLoadoutManager() const;
 	USwordCombatComponent* GetSwordCombat() const;

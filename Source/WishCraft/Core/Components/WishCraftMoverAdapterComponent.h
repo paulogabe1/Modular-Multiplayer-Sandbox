@@ -27,8 +27,20 @@ public:
 	virtual void Look(float Yaw, float Pitch) override;
 	virtual void StopMovement(bool bDisable) override;
 	virtual void Launch(const FVector& Impulse) override;
+	virtual void FaceToward(const FVector& WorldLocation) override;
 	virtual void SetInputLocked(bool bLocked) override { bInputLocked = bLocked; }
 	virtual bool IsInputLocked() const override { return bInputLocked; }
+
+	/**
+	 * True while a Launch is driving the body without locomotion input. The animation graph uses this to
+	 * release foot pinning and reset its foot plants, then pin again once the knockback settles.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Locomotion")
+	bool IsKnockbackActive() const;
+
+	/** Upper bound on how long a Launch keeps the animation graph out of foot pinning. */
+	UPROPERTY(EditAnywhere, Category = "Locomotion", meta = (ClampMin = "0.05", ClampMax = "1.0"))
+	float KnockbackActiveSeconds = 0.35f;
 
 	/**
 	 * Mover input producer. Runs after the pawn's own producer, so it edits the inputs GASP already
@@ -44,4 +56,8 @@ protected:
 
 	/** Set while a swing, dodge or stagger owns the body: the Mover input producer zeroes steering and jump. */
 	bool bInputLocked = false;
+
+	double KnockbackStartTime = 0.0;
+	double KnockbackEndTime = 0.0;
+	bool bKnockbackActive = false;
 };

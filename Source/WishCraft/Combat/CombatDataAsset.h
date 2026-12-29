@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/ComboWindowSlowdown.h"
 #include "Combat/CombatTypes.h"
 #include "Engine/DataAsset.h"
 #include "CombatDataAsset.generated.h"
@@ -27,6 +28,14 @@ public:
 	/** Anim slot the full-body attack, dodge and stun clips play through. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	FName FullBodySlot = TEXT("DefaultSlot");
+
+	/** Global speed multiplier applied to every sword combat animation clip (attacks, dodge and stun), and to exclusive hit reactions. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = "0.05", ClampMax = "4.0", UIMin = "0.25", UIMax = "2.0"))
+	float GlobalAnimRateScale = 1.f;
+
+	/** Ease down, hold and recover starting at an attack montage's first Combo Window notify. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	FComboWindowSlowdown ComboWindowSlowdown;
 
 	/** How long an attack press made while unable to act stays queued. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (ClampMin = "0.0"))

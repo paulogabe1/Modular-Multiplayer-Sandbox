@@ -31,11 +31,17 @@ public class WishCraft : ModuleRules
 				"SharedCameraSystem",
 				// The Mover locomotion adapter talks to the Mover component and its instant movement effects.
 				"Mover",
+				"MotionWarping",
+				"PhysicsControl",
 				// URecipeSettings derives from UDeveloperSettings, which lives in this module, not Engine.
 				"DeveloperSettings",
 				// UElementDefinition::SyncMissingEntriesFromOtherElements reads every element asset in the project
 				// from the asset registry, which is its own module rather than part of Engine.
-				"AssetRegistry" });
+				"AssetRegistry",
+				// Cinematic sequence shots scrub a Level Sequence and read their authored camera cuts directly.
+				"LevelSequence",
+				"MovieScene",
+				"MovieSceneTracks" });
 
 		// The element colour-curve row draws the Curves / Gradient switch that Niagara's own editor draws, which needs
 		// the details panel (PropertyEditor) and SColorGradientEditor (UnrealEd). Editor builds only: a packaged game
@@ -80,6 +86,7 @@ public class WishCraft : ModuleRules
 		PublicIncludePaths.AddRange(new string[] {
 			"WishCraft",
 			"WishCraft/Core",
+			"WishCraft/Camera",
 			"WishCraft/Match",
 			"WishCraft/Abilities",
 			"WishCraft/Combat",

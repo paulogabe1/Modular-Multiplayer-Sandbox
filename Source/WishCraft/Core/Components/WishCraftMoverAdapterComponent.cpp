@@ -3,11 +3,13 @@
 #include "Core/Components/WishCraftMoverAdapterComponent.h"
 
 #include "DefaultMovementSet/InstantMovementEffects/BasicInstantMovementEffects.h"
+#include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "Match/HealthComponent.h"
 #include "MoverComponent.h"
 #include "MoverDataModelTypes.h"
+#include "UObject/UnrealType.h"
 
 UMoverComponent* UWishCraftMoverAdapterComponent::GetMover() const
 {
@@ -32,6 +34,7 @@ void UWishCraftMoverAdapterComponent::StopMovement(bool bDisable)
 	{
 		bMovementDisabled = true;
 	}
+	bKnockbackActive = false;
 }
 
 void UWishCraftMoverAdapterComponent::Launch(const FVector& Impulse)
@@ -51,6 +54,84 @@ void UWishCraftMoverAdapterComponent::Launch(const FVector& Impulse)
 	LaunchEffect->bAdditiveVelocity = false;
 	LaunchEffect->ForceMovementMode = Mover->GetMovementModeName();
 	Mover->QueueInstantMovementEffect(FQueueInstantMovementEffectParams(LaunchEffect));
+
+	if (const UWorld* World = GetWorld())
+	{
+		KnockbackStartTime = World->GetTimeSeconds();
+		KnockbackEndTime = KnockbackStartTime + KnockbackActiveSeconds;
+		bKnockbackActive = true;
+	}
+}
+
+bool UWishCraftMoverAdapterComponent::IsKnockbackActive() const
+{
+	if (!bKnockbackActive)
+	{
+		return false;
+	}
+
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+
+	const double Now = World->GetTimeSeconds();
+	if (Now >= KnockbackEndTime)
+	{
+		return false;
+	}
+
+	// Let the launch drive the first few frames even before Mover reports its new velocity, then stop
+	// holding the animation graph once the walking deceleration has settled.
+	const UMoverComponent* Mover = GetMover();
+	const bool bSettled = Mover && (Now - KnockbackStartTime) > 0.05 && Mover->GetVelocity().Size2D() <= 10.f;
+	return !bSettled;
+}
+
+void UWishCraftMoverAdapterComponent::FaceToward(const FVector& WorldLocation)
+{
+	AActor* Owner = GetOwner();
+	if (!Owner)
+	{
+		return;
+	}
+
+	FVector ToTarget = WorldLocation - Owner->GetActorLocation();
+	ToTarget.Z = 0.0;
+	if (ToTarget.IsNearlyZero())
+	{
+		return;
+	}
+
+	const FRotator Facing(0.f, ToTarget.Rotation().Yaw, 0.f);
+	Owner->SetActorRotation(Facing);
+
+	// Mover owns the simulated transform, so tell it about the turn as well or its next simulation
+	// would write the old facing back over the actor.
+	if (UMoverComponent* Mover = GetMover())
+	{
+		TSharedPtr<FTeleportEffect> FaceEffect = MakeShared<FTeleportEffect>();
+		FaceEffect->TargetLocation = Owner->GetActorLocation();
+		FaceEffect->bUseActorRotation = false;
+		FaceEffect->TargetRotation = Facing;
+		Mover->QueueInstantMovementEffect(FQueueInstantMovementEffectParams(FaceEffect));
+	}
+
+	// The GASP Mover character caches its last produced input in a Blueprint variable and, while standing in
+	// OrientToMovement, keeps feeding that input's OrientationIntent back as the way it wants to face. Move the
+	// cached intent onto the new facing so the simulation holds the turn instead of turning back to where it
+	// faced before. Other Mover pawns have no such variable and simply keep the actor rotation set above.
+	if (FStructProperty* InputsProperty = FindFProperty<FStructProperty>(Owner->GetClass(), TEXT("MoverDefaultInputs_PreSim")))
+	{
+		if (InputsProperty->Struct == FCharacterDefaultInputs::StaticStruct())
+		{
+			if (FCharacterDefaultInputs* Inputs = InputsProperty->ContainerPtrToValuePtr<FCharacterDefaultInputs>(Owner))
+			{
+				Inputs->OrientationIntent = Facing.Vector();
+			}
+		}
+	}
 }
 
 void UWishCraftMoverAdapterComponent::Look(float Yaw, float Pitch)

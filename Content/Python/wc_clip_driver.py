@@ -264,7 +264,9 @@ def _find_input_sub(world):
         wpath = world.get_path_name()
     except Exception:
         return None
-    for k in range(64):
+    # LocalPlayer object numbers keep counting up for the life of the editor process, so a
+    # session that has had many PIE launches can have LocalPlayer objects well past index 64.
+    for k in range(2048):
         lp = unreal.find_object(None, LOCAL_PLAYER_PATH % k)
         if lp is None:
             continue

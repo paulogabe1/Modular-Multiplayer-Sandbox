@@ -65,13 +65,14 @@ void UWishCraftInputComponent::BindInput(UInputComponent* PlayerInputComponent)
 	}
 
 	// Sword combat: raw keys on purpose, matching the recipe key above, so no input assets are needed.
-	// LMB attack, RMB guard (parry on the press, block while held), Q dodge.
+	// LMB attack, RMB guard (parry on the press, block while held), Q dodge, F gun.
 	if (Owner->FindComponentByClass<USwordCombatComponent>())
 	{
 		PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &UWishCraftInputComponent::OnCombatAttack);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &UWishCraftInputComponent::OnCombatGuardStarted);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this, &UWishCraftInputComponent::OnCombatGuardCompleted);
 		PlayerInputComponent->BindKey(EKeys::Q, IE_Pressed, this, &UWishCraftInputComponent::OnCombatDodge);
+		PlayerInputComponent->BindKey(EKeys::F, IE_Pressed, this, &UWishCraftInputComponent::OnCombatGunFire);
 	}
 
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
@@ -172,6 +173,14 @@ void UWishCraftInputComponent::OnCombatDodge()
 	{
 		// Zero direction: dodge away from the opponent, or backwards when there is none.
 		Combat->RequestDodge(FVector::ZeroVector);
+	}
+}
+
+void UWishCraftInputComponent::OnCombatGunFire()
+{
+	if (USwordCombatComponent* Combat = GetSwordCombat())
+	{
+		Combat->RequestGunFire();
 	}
 }
 

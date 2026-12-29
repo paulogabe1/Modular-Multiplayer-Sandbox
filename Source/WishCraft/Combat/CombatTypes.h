@@ -14,11 +14,11 @@ enum class ECombatPhase : uint8
 {
 	/** Free to move, attack, guard or dodge. */
 	Idle,
-	/** The swing has started; the hit sweep has not run yet. */
+	/** The swing montage has started; the blade trace notify has not opened yet. */
 	AttackWindup,
-	/** The hit sweep runs at the start of this phase: the blade is live. */
+	/** The Blade Trace notify is active: the sword blade is live and sweeps for hits. */
 	AttackActive,
-	/** The blade has passed; movement is free and a buffered attack may chain in. */
+	/** The blade trace has closed; movement is free and the Combo Window notify decides when the next swing may chain. */
 	AttackRecovery,
 	/** The opening of a guard press: incoming hits inside this window are parried. */
 	Parry,
@@ -30,7 +30,35 @@ enum class ECombatPhase : uint8
 	Stunned
 };
 
-/** One step of the sword combo: its timings, reach, damage and clip. */
+/**
+ * Fallback hit confirmation for one Blade Trace window. When the blade sweep misses, the server checks
+ * this reach and cone around the attacker at the impact, so an eligible defender still gets the hit
+ * attempt. One entry per Blade Trace in the attack montage, in the order the traces occur (the first
+ * trace uses entry 0).
+ */
+USTRUCT(BlueprintType)
+struct FCombatImpactConfirmation
+{
+	GENERATED_BODY()
+
+	/** Horizontal reach in cm from the attacker's center to the defender's center. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact", meta = (ClampMin = "0.0"))
+	float Reach = 200.f;
+
+	/** Half-angle in degrees of the forward cone around the attack direction that an opener must find the opponent in. Follow-ups check only the confirmed defender and ignore the cone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact", meta = (ClampMin = "0.0", ClampMax = "180.0"))
+	float HalfAngleDegrees = 60.f;
+
+	/** Largest vertical distance in cm between the attacker and defender centers, so the finisher can follow an airborne defender. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact", meta = (ClampMin = "0.0"))
+	float VerticalTolerance = 120.f;
+};
+
+/**
+ * One step of the sword combo: the next action, damage, knockback and the montage that plays it.
+ * The clip's own anim notifies decide when the blade is live (Blade Trace) and when the next attack may chain
+ * (Combo Window); the montage's end returns the fighter to idle.
+ */
 USTRUCT(BlueprintType)
 struct FCombatAttackDefinition
 {
@@ -43,20 +71,7 @@ struct FCombatAttackDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack")
 	FText DisplayName;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timing", meta = (ClampMin = "0.0"))
-	float WindupSeconds = 0.25f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timing", meta = (ClampMin = "0.0"))
-	float ActiveSeconds = 0.12f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timing", meta = (ClampMin = "0.0"))
-	float RecoverySeconds = 0.4f;
-
-	/** How far into recovery a pressed or buffered attack may chain straight into the next swing. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timing", meta = (ClampMin = "0.0"))
-	float CancelOpenIntoRecoverySeconds = 0.08f;
-
-	/** Action the next attack press chains into. None restarts the chain at the data asset's FirstAttack. */
+	/** Action the next attack press chains into during the Combo Window. None ends the chain: the swing plays out, and a buffered press restarts the combo after it finishes. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combo")
 	FName ComboNext;
 
@@ -69,17 +84,25 @@ struct FCombatAttackDefinition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0.0"))
 	float KnockbackImpulse = 250.f;
 
-	/** Distance in cm from the attacker's centre to the end of the blade's reach. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "1.0"))
-	float Reach = 220.f;
+	/** Which reaction the defender plays when this attack lands; the defender's side is added from the hit direction. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit")
+	EHitReactionType HitReaction = EHitReactionType::Body;
 
-	/** Half-angle of the swing's horizontal arc. 180 hits all around. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0.0", ClampMax = "180.0"))
-	float ArcHalfAngleDegrees = 65.f;
+	/**
+	 * Optional named reactions for a multi-hit attack, one entry per Blade Trace in the attack montage in the order
+	 * they occur (the first trace uses entry 0). Each name is looked up in the defender's NamedHitReactions.
+	 * An empty list keeps HitReaction above; a non-empty list replaces it for the whole attack, so a trace whose
+	 * entry is empty or past the end of the list plays no reaction (one unified clip needs only entry 0).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit")
+	TArray<FName> HitReactionOverrides;
 
-	/** Radius of the swept blade in cm. Also the radius around the attacker where the arc test is skipped. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0.0"))
-	float HitRadius = 35.f;
+	/**
+	 * Fallback hit confirmation, one entry per Blade Trace in the attack montage in the order they occur
+	 * (the first trace uses entry 0). An empty list leaves the attack to the blade sweep alone.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit")
+	TArray<FCombatImpactConfirmation> ImpactConfirmations;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	FWishCraftAnimationPlayback Animation;
